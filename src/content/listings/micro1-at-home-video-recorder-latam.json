@@ -1,0 +1,16 @@
+{
+  "name": "At-Home Video Recorder (LATAM)",
+  "slug": "micro1-at-home-video-recorder-latam",
+  "description": "Record daily-activity video tasks from home following standard collection guidelines to support visual AI model training.",
+  "platform": "micro1",
+  "category": "other-opportunities",
+  "skills": ["Video recording", "Data collection", "Mobile capture"],
+  "eligibility": "Described as Latin America (LATAM) focused; participating countries unconfirmed.",
+  "workType": "Remote, project-based",
+  "experience": "No specialized prior experience required; must possess compatible mobile video recording equipment.",
+  "payment": "",
+  "status": "draft",
+  "linkType": "direct",
+  "featured": false,
+  "favicon": ""
+}

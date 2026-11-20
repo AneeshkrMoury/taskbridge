@@ -1,0 +1,2 @@
+# This directory holds opportunities synchronized from Cloudflare D1 during production builds.
+# Stale files here are automatically managed by scripts/sync-d1-to-content.mjs.

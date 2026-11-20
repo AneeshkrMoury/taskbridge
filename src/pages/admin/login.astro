@@ -1,0 +1,293 @@
+---
+export const prerender = false;
+
+import {
+  verifyPassword,
+  createSessionToken,
+  buildSessionCookieHeader,
+  getEnv,
+  extractSessionToken,
+  verifySessionToken,
+  isProductionEnv,
+} from '../../lib/auth';
+
+const base = import.meta.env.BASE_URL;
+let errorMessage = '';
+
+const isProd = isProductionEnv(Astro.url, Astro.locals);
+
+// Check if already authenticated
+const sessionSecret = getEnv('SESSION_SECRET', Astro.locals) || '';
+const adminUsername = getEnv('ADMIN_USERNAME', Astro.locals) || '';
+const cookieHeader = Astro.request.headers.get('cookie');
+const currentToken = extractSessionToken(cookieHeader, isProd);
+
+if (currentToken && sessionSecret) {
+  const result = await verifySessionToken(currentToken, sessionSecret, adminUsername || undefined);
+  if (result.valid) {
+    return Astro.redirect(`${base}admin/`.replace(/\/+/g, '/'), 302);
+  }
+}
+
+// Handle Direct Form POST Submission
+if (Astro.request.method === 'POST') {
+  try {
+    const formData = await Astro.request.formData();
+    const username = String(formData.get('username') || '').trim();
+    const password = String(formData.get('password') || '');
+
+    const expectedUsername = getEnv('ADMIN_USERNAME', Astro.locals) || '';
+    const expectedHash = getEnv('ADMIN_PASSWORD_HASH', Astro.locals) || '';
+
+    if (!username || !password || !expectedUsername || !expectedHash || !sessionSecret) {
+      errorMessage = 'Invalid username or password';
+    } else {
+      const userMatches = username === expectedUsername;
+      const passwordMatches = await verifyPassword(password, expectedHash);
+
+      if (userMatches && passwordMatches) {
+        const token = await createSessionToken(username, sessionSecret);
+        const cookieStr = buildSessionCookieHeader(token, isProd);
+
+        const redirectUrl = `${base}admin/`.replace(/\/+/g, '/');
+        return new Response(null, {
+          status: 302,
+          headers: {
+            'Location': redirectUrl,
+            'Set-Cookie': cookieStr,
+          },
+        });
+      } else {
+        errorMessage = 'Invalid username or password';
+      }
+    }
+  } catch (err) {
+    errorMessage = 'An error occurred during authentication';
+  }
+}
+---
+
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Login — TaskBridge</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/_astro/BaseLayout.css" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --line: #e2e8f0;
+      --text: #0f172a;
+      --text-dim: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .admin-header {
+      border-bottom: 1px solid var(--line);
+      background: var(--panel);
+      padding: 16px 24px;
+    }
+
+    .admin-header .wrap {
+      max-width: 1000px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand-link {
+      color: var(--text);
+      font-size: 20px;
+      font-weight: 700;
+      text-decoration: none;
+      letter-spacing: -0.02em;
+    }
+
+    .return-link {
+      font-size: 14px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .return-link:hover {
+      text-decoration: underline;
+    }
+
+    .login-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+      padding: 32px;
+      box-sizing: border-box;
+    }
+
+    .login-card h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .login-card p.subtitle {
+      margin: 0 0 24px;
+      color: var(--text-dim);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .error-banner {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 20px;
+      font-weight: 500;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .form-group input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--text);
+      font: inherit;
+      font-size: 14.5px;
+      box-sizing: border-box;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+
+    .btn-submit {
+      width: 100%;
+      min-height: 44px;
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s ease;
+    }
+
+    .btn-submit:hover {
+      background: var(--accent-hover);
+    }
+
+    .login-footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-dim);
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header class="admin-header">
+    <div class="wrap">
+      <a href={base} class="brand-link">TaskBridge</a>
+      <a href={base} class="return-link">← Return to site</a>
+    </div>
+  </header>
+
+  <main class="login-container">
+    <div class="login-card">
+      <h1>Admin Sign In</h1>
+      <p class="subtitle">Enter your administrator credentials to access the TaskBridge dashboard.</p>
+
+      {errorMessage && (
+        <div class="error-banner" role="alert">
+          {errorMessage}
+        </div>
+      )}
+
+      <form method="POST" action={`${base}admin/login/`.replace(/\/+/g, '/')}>
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input
+            type="text"
+            id="username"
+            name="username"
+            required
+            autocomplete="username"
+            autofocus
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            required
+            autocomplete="current-password"
+          />
+        </div>
+
+        <button type="submit" class="btn-submit">Sign In</button>
+      </form>
+
+      <div class="login-footer">
+        Protected Administrative Area &bull; Unauthorized access prohibited
+      </div>
+    </div>
+  </main>
+</body>
+</html>

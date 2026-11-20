@@ -1,0 +1,85 @@
+
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="About"
+  description="Learn about TaskBridge, an independent directory of remote project-based opportunities."
+>
+  <div class="landing-header">
+    <h1>About TaskBridge</h1>
+    <p class="landing-tagline">
+      Connecting people with project-based opportunities.
+    </p>
+  </div>
+
+  <section class="about-content">
+    <h2>What is TaskBridge?</h2>
+    <p>
+      TaskBridge is an independent directory that helps people discover
+      remote and project-based opportunities from different online platforms.
+    </p>
+
+    <h2>What You'll Find Here</h2>
+    <p>
+      We organize opportunities across AI training and evaluation,
+      coding, data annotation, expert projects, language projects
+      and other remote work categories.
+    </p>
+
+    <h2>Our Approach</h2>
+    <p>
+      We aim to make opportunity discovery simpler by presenting
+      useful project information, eligibility details and links
+      to the original platforms.
+    </p>
+
+    <h2>Transparency Matters</h2>
+    <p>
+      TaskBridge is not a recruitment agency and does not employ
+      applicants or guarantee project acceptance, work availability
+      or earnings.
+    </p>
+    <p>
+      Applications are handled by the respective platforms.
+      Always check their official websites for current requirements
+      and project details.
+    </p>
+  </section>
+</BaseLayout>
+
+<style>
+  .about-content {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 32px;
+    background: var(--panel, #ffffff);
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: var(--radius, 14px);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    line-height: 1.75;
+    color: var(--text-dim, #475569);
+  }
+
+  .about-content h2 {
+    margin-top: 28px;
+    margin-bottom: 10px;
+    color: var(--text, #0f172a);
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .about-content h2:first-of-type {
+    margin-top: 0;
+  }
+
+  .about-content p {
+    margin: 0 0 16px;
+    font-size: 15.5px;
+  }
+
+  .about-content p:last-child {
+    margin-bottom: 0;
+  }
+</style>

@@ -1,0 +1,305 @@
+
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import CategoryBox from '../components/CategoryBox.astro';
+import { sortListings } from '../lib/sort';
+import { SITE_TITLE, SITE_TAGLINE, PER_CATEGORY } from '../consts';
+
+const listings = (await getCollection('listings')).filter(l => l.data.status !== 'draft');
+const categories = (await getCollection('categories')).sort(
+  (a, b) => a.data.order - b.data.order || a.data.name.localeCompare(b.data.name)
+);
+
+const platforms = [...new Set(
+  listings.map((listing) => listing.data.platform).filter(Boolean)
+)].sort();
+
+const sections = categories.map((category) => {
+  const mine = sortListings(
+    listings.filter((l) => l.data.category === category.data.slug),
+    'featured'
+  );
+
+  return {
+    category,
+    listings: mine,
+    total: mine.length,
+  };
+});
+---
+
+<BaseLayout>
+  <div class="landing-header">
+    <h1>Find Remote Projects. Discover New Opportunities.</h1>
+    <p class="landing-tagline">{SITE_TAGLINE}</p>
+    <p class="landing-meta">
+      {listings.length} opportunities across {categories.length} categories
+    </p>
+  </div>
+
+  <section class="directory-filters" aria-label="Search and filter opportunities">
+    <input
+      type="search"
+      id="project-search"
+      placeholder="Search projects, skills or descriptions..."
+      aria-label="Search opportunities"
+    />
+
+    <select id="category-filter" aria-label="Filter by category">
+      <option value="">All categories</option>
+      {categories.map((category) => (
+        <option value={category.data.slug}>{category.data.name}</option>
+      ))}
+    </select>
+
+    <select id="platform-filter" aria-label="Filter by platform">
+      <option value="">All platforms</option>
+      {platforms.map((platform) => (
+        <option value={platform}>{platform}</option>
+      ))}
+    </select>
+
+    <label class="open-filter">
+      <input type="checkbox" id="open-only" />
+      Open opportunities only
+    </label>
+  </section>
+
+  <p id="no-results" class="landing-meta" hidden>
+    No matching opportunities found. Try changing your search or filters.
+  </p>
+
+  {sections.length === 0 ? (
+    <p class="landing-meta">
+      No categories available yet.
+    </p>
+  ) : (
+    <div class="category-grid" id="category-results">
+      {sections.map((s) => (
+        <section
+          class="category-filter-item"
+          data-category={s.category.data.slug}
+          data-total={s.total}
+        >
+          <CategoryBox
+            category={s.category}
+            listings={s.listings}
+            total={s.total}
+          />
+        </section>
+      ))}
+    </div>
+  )}
+</BaseLayout>
+
+<script>
+  const searchInput = document.querySelector<HTMLInputElement>('#project-search');
+  const categoryFilter = document.querySelector<HTMLSelectElement>('#category-filter');
+  const platformFilter = document.querySelector<HTMLSelectElement>('#platform-filter');
+  const openOnly = document.querySelector<HTMLInputElement>('#open-only');
+  const noResults = document.querySelector<HTMLElement>('#no-results');
+
+  function filterProjects() {
+    const search = searchInput?.value.trim().toLowerCase() ?? '';
+    const category = categoryFilter?.value ?? '';
+    const platform = platformFilter?.value ?? '';
+    const onlyOpen = openOnly?.checked ?? false;
+
+    const isFiltering = Boolean(search || platform || onlyOpen);
+    let totalMatchingListings = 0;
+    let visibleSectionsCount = 0;
+
+    document.querySelectorAll<HTMLElement>('.category-filter-item').forEach((section) => {
+      const sectionCategory = section.dataset.category ?? '';
+      const totalListingsInSection = Number(section.dataset.total || '0');
+      const categoryMatches = !category || sectionCategory === category;
+
+      if (!categoryMatches) {
+        section.hidden = true;
+        return;
+      }
+
+      const items = section.querySelectorAll<HTMLElement>('.site-item');
+      const viewAllLink = section.querySelector<HTMLElement>('.view-all-link');
+      let sectionMatchesCount = 0;
+
+      if (totalListingsInSection === 0) {
+        const showEmptyCategory = !isFiltering;
+        section.hidden = !showEmptyCategory;
+        if (showEmptyCategory) {
+          visibleSectionsCount++;
+        }
+        return;
+      }
+
+      items.forEach((item) => {
+        const isExtra = item.dataset.extra === 'true';
+
+        if (!isFiltering) {
+          item.hidden = isExtra;
+          if (!isExtra) {
+            sectionMatchesCount++;
+            totalMatchingListings++;
+          }
+        } else {
+          const name = item.dataset.name ?? '';
+          const desc = item.dataset.description ?? '';
+          const itemPlatform = item.dataset.platform ?? '';
+          const skills = item.dataset.skills ?? '';
+          const itemStatus = item.dataset.status ?? '';
+
+          const searchMatches =
+            !search ||
+            name.includes(search) ||
+            desc.includes(search) ||
+            itemPlatform.toLowerCase().includes(search) ||
+            skills.includes(search);
+
+          const platformMatches = !platform || itemPlatform === platform;
+          const statusMatches = !onlyOpen || itemStatus === 'open';
+
+          const visible = searchMatches && platformMatches && statusMatches;
+          item.hidden = !visible;
+
+          if (visible) {
+            sectionMatchesCount++;
+            totalMatchingListings++;
+          }
+        }
+      });
+
+      if (viewAllLink) {
+        viewAllLink.hidden = isFiltering;
+      }
+
+      const showSection = isFiltering ? sectionMatchesCount > 0 : true;
+      section.hidden = !showSection;
+
+      if (showSection) {
+        visibleSectionsCount++;
+      }
+    });
+
+    if (noResults) {
+      if (isFiltering) {
+        noResults.hidden = totalMatchingListings > 0;
+      } else {
+        noResults.hidden = visibleSectionsCount > 0;
+      }
+    }
+  }
+
+  searchInput?.addEventListener('input', filterProjects);
+  categoryFilter?.addEventListener('change', filterProjects);
+  platformFilter?.addEventListener('change', filterProjects);
+  openOnly?.addEventListener('change', filterProjects);
+</script>
+
+<style>
+  :global([hidden]) {
+    display: none !important;
+  }
+
+  .directory-filters {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+    margin: 28px 0 36px;
+    padding: 20px;
+    background: var(--panel, #ffffff);
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: var(--radius, 14px);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  }
+
+  .directory-filters input[type="search"],
+  .directory-filters select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--line, #cbd5e1);
+    border-radius: 9px;
+    background: #ffffff;
+    color: var(--text, #0f172a);
+    font: inherit;
+    font-size: 14.5px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+
+  .directory-filters select {
+    cursor: pointer;
+    background-color: #ffffff;
+    color: var(--text, #0f172a);
+  }
+
+  .directory-filters select option {
+    background-color: #ffffff;
+    color: #0f172a;
+    padding: 8px 10px;
+  }
+
+  .directory-filters input[type="search"]::placeholder {
+    color: var(--text-dim, #64748b);
+    opacity: 0.8;
+  }
+
+  .directory-filters input[type="search"]:focus,
+  .directory-filters select:focus {
+    outline: none;
+    border-color: var(--accent, #2563eb);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+  }
+
+  .open-filter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    grid-column: 1 / -1;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text, #0f172a);
+    cursor: pointer;
+    user-select: none;
+    padding-top: 4px;
+  }
+
+  .open-filter input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--accent, #2563eb);
+    cursor: pointer;
+  }
+
+  #no-results {
+    max-width: 600px;
+    margin: 36px auto;
+    padding: 36px 24px;
+    text-align: center;
+    background: var(--panel, #ffffff);
+    border: 1px dashed var(--line, #cbd5e1);
+    border-radius: var(--radius, 14px);
+    color: var(--text-dim, #64748b);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .category-filter-item[hidden],
+  .site-item[hidden],
+  #no-results[hidden] {
+    display: none;
+  }
+
+  @media (max-width: 650px) {
+    .directory-filters {
+      grid-template-columns: 1fr;
+      padding: 14px;
+    }
+
+    .open-filter {
+      grid-column: auto;
+    }
+  }
+</style>

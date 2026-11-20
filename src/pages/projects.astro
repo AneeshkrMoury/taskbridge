@@ -1,0 +1,58 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ListingRow from '../components/ListingRow.astro';
+import { sortListings } from '../lib/sort';
+
+const listings = (await getCollection('listings')).filter(l => l.data.status !== 'draft');
+const categories = await getCollection('categories');
+
+const categoryMap = new Map(categories.map((c) => [c.data.slug, c.data.name]));
+const sortedListings = sortListings(listings, 'newest');
+---
+
+<BaseLayout
+  title="Latest Projects"
+  description="Discover the newest verified remote AI projects and opportunities on TaskBridge."
+>
+  <div class="landing-header">
+    <h1>Latest Projects</h1>
+    <p class="landing-tagline">
+      Discover recently posted remote and project-based opportunities.
+    </p>
+  </div>
+
+  {sortedListings.length === 0 ? (
+    <p class="empty-state">
+      No opportunities have been added yet. Check back soon for new projects.
+    </p>
+  ) : (
+    <section class="category-box category-box--wide">
+      <div class="category-sites">
+        {sortedListings.map((l, i) => (
+          <ListingRow
+            listing={l}
+            rank={i + 1}
+            showCategory={true}
+            categoryName={l.data.category ? categoryMap.get(l.data.category) : undefined}
+          />
+        ))}
+      </div>
+    </section>
+  )}
+</BaseLayout>
+
+<style>
+  .empty-state {
+    max-width: 680px;
+    margin: 36px auto;
+    padding: 40px 24px;
+    background: var(--panel, #ffffff);
+    border: 1px dashed var(--line, #cbd5e1);
+    border-radius: var(--radius, 14px);
+    text-align: center;
+    color: var(--text-dim, #475569);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+</style>

@@ -1,0 +1,88 @@
+
+---
+interface Props {
+  listing: {
+    data: {
+      name: string;
+      slug: string;
+      description: string;
+      platform?: string;
+      category?: string;
+      workType?: string;
+      eligibility?: string;
+      status?: 'draft' | 'open' | 'closed' | 'expired';
+      linkType?: 'direct' | 'referral';
+      url?: string;
+      featured: boolean;
+      favicon: string;
+      postedDate?: string;
+      payment?: string;
+      experience?: string;
+      skills?: string[];
+      verifiedDate?: string;
+    };
+  };
+  rank?: number;
+  categoryName?: string;
+  showCategory?: boolean;
+  isExtra?: boolean;
+}
+
+const { listing, rank = 0, categoryName, showCategory = false, isExtra = false } = Astro.props;
+const d = listing.data;
+const initial = d.name.slice(0, 1).toUpperCase();
+const status = d.status ?? 'open';
+const categoryDisplay = categoryName || d.category;
+---
+
+<div
+  class={`site-item rank-${rank}`}
+  data-name={d.name.toLowerCase()}
+  data-description={(d.description || '').toLowerCase()}
+  data-platform={d.platform || ''}
+  data-skills={(d.skills || []).join(' ').toLowerCase()}
+  data-status={status}
+  data-extra={isExtra ? 'true' : 'false'}
+  hidden={isExtra ? true : undefined}
+>
+  <a
+    href={`${import.meta.env.BASE_URL}l/${d.slug}/`.replace(/\/+/g, '/')}
+    class="site-name-link"
+  >
+    <div class="left">
+      {d.favicon
+        ? <img src={d.favicon} alt="" class="site-favicon" width="24" height="24" loading="lazy" decoding="async" />
+        : <span class="site-favicon site-favicon--placeholder" aria-hidden="true">{initial}</span>}
+
+      <span class="site-name">{d.name}</span>
+
+      {d.featured && <span class="badge-featured">Featured</span>}
+    </div>
+
+    <span class={`project-status project-status--${status}`}>
+      {status === 'open' ? 'Open' : status === 'closed' ? 'Closed' : 'Expired'}
+    </span>
+  </a>
+
+  {d.platform && (
+    <div class="project-platform">Platform: {d.platform}</div>
+  )}
+
+  {d.description && (
+    <div class="site-description floater">
+      <span class="text">{d.description}</span>
+    </div>
+  )}
+
+  {(d.skills && d.skills.length > 0) && (
+    <div class="project-meta">Skills: {d.skills.join(', ')}</div>
+  )}
+
+  {(showCategory && categoryDisplay) && (
+    <div class="project-meta">Category: {categoryDisplay}</div>
+  )}
+  {d.workType && <div class="project-meta">Work type: {d.workType}</div>}
+  {d.eligibility && <div class="project-meta">Eligibility: {d.eligibility}</div>}
+  {d.payment && <div class="project-meta">Payment: {d.payment}</div>}
+  {d.postedDate && <div class="project-meta">Posted: {d.postedDate}</div>}
+</div>

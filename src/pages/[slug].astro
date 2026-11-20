@@ -1,0 +1,46 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+/*
+ * The editable pages — about, privacy, terms.
+ *
+ * This route is last in Astro's matching order, so /c/… and /l/… still win.
+ * Bodies are HTML written in the directory's own admin, so they are rendered
+ * unescaped; treat the API you build against as trusted, because it is the
+ * same content the PHP site outputs.
+ */
+export async function getStaticPaths() {
+  const pages = await getCollection('pages');
+  return pages.map((page) => ({
+    params: { slug: page.data.slug },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props;
+
+// Provide accurate meta descriptions for legal/static pages, avoiding template disclaimer boilerplate
+const defaultDescriptions: Record<string, string> = {
+  privacy: 'Privacy policy for TaskBridge detailing data handling and visitor privacy practices.',
+  terms: 'Terms of service and usage conditions for browsing opportunities on TaskBridge.',
+};
+
+const cleanBodyText = page.data.body
+  .replace(/<em\b[^>]*>.*?<\/em>/gi, '')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+const description =
+  defaultDescriptions[page.data.slug] ||
+  cleanBodyText.slice(0, 160) ||
+  undefined;
+---
+
+<BaseLayout title={page.data.title} description={description}>
+  <article class="page-body">
+    <h1>{page.data.title}</h1>
+    <Fragment set:html={page.data.body} />
+  </article>
+</BaseLayout>

@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "taskbridge-cleanup",
+  "main": "workers/cleanup-worker.ts",
+  "compatibility_date": "2026-11-20",
+  "triggers": {
+    "crons": ["0 * * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "taskbridge-d1",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

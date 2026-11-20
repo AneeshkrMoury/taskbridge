@@ -1,0 +1,1107 @@
+---
+export const prerender = false;
+
+import { getD1, getOpportunityStats, listOpportunities, CATEGORY_LABELS } from '../../lib/db';
+
+const base = import.meta.env.BASE_URL;
+const adminUser = Astro.locals.adminUser || 'Administrator';
+
+let stats = { total: 0, open: 0, draft: 0, closed: 0, expired: 0 };
+let initialListings: any[] = [];
+let initialTotal = 0;
+let dbError: string | null = null;
+
+try {
+  const db = await getD1(Astro.locals);
+  stats = await getOpportunityStats(db);
+  const result = await listOpportunities(db, { page: 1, limit: 50 });
+  initialListings = result.listings;
+  initialTotal = result.pagination.total;
+} catch (err: any) {
+  console.error('[admin/dashboard] Error initializing data:', err);
+  dbError = err.message || 'Unable to connect to D1 database.';
+}
+---
+
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin Dashboard — TaskBridge</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --line: #e2e8f0;
+      --text: #0f172a;
+      --text-dim: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+      --success: #16a34a;
+      --success-light: #f0fdf4;
+      --warning: #d97706;
+      --warning-light: #fffbeb;
+      --danger: #dc2626;
+      --danger-light: #fef2f2;
+      --purple: #7c3aed;
+      --purple-light: #f5f3ff;
+      --radius: 8px;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Top Navigation Header */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 1300px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .brand-badge {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .user-group {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .admin-pill {
+      font-size: 13px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .admin-pill strong {
+      color: var(--text);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius);
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-outline {
+      background: #ffffff;
+      border-color: var(--line);
+      color: var(--text);
+    }
+    .btn-outline:hover {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+
+    .btn-danger {
+      background: var(--danger-light);
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+    .btn-danger:hover {
+      background: #fee2e2;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    /* Page Heading */
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .page-subtitle {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--text-dim);
+    }
+
+    /* Summary Stats Cards Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .stat-desc {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .stat-card.open .stat-value { color: var(--success); }
+    .stat-card.draft .stat-value { color: var(--warning); }
+    .stat-card.closed .stat-value { color: var(--purple); }
+    .stat-card.expired .stat-value { color: #64748b; }
+
+    /* Filter & Search Bar */
+    .toolbar-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      flex: 1;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 220px;
+      padding: 8px 12px;
+      font-size: 13px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    .filter-select {
+      padding: 8px 12px;
+      font-size: 13px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #ffffff;
+      color: var(--text);
+      outline: none;
+      cursor: pointer;
+    }
+    .filter-select:focus {
+      border-color: var(--primary);
+    }
+
+    /* Opportunity Table */
+    .table-container {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+    }
+
+    thead th {
+      background: #f8fafc;
+      padding: 12px 16px;
+      font-weight: 600;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    .col-name {
+      min-width: 260px;
+    }
+
+    .opportunity-title {
+      font-weight: 600;
+      color: var(--text);
+      text-decoration: none;
+      display: block;
+      margin-bottom: 2px;
+    }
+    .opportunity-title:hover {
+      color: var(--primary);
+    }
+
+    .meta-badges {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .badge-featured {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .badge-link {
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    /* Status Badges */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+
+    .status-badge.open {
+      background: var(--success-light);
+      color: var(--success);
+      border: 1px solid #bbf7d0;
+    }
+
+    .status-badge.draft {
+      background: var(--warning-light);
+      color: var(--warning);
+      border: 1px solid #fde68a;
+    }
+
+    .status-badge.closed {
+      background: var(--purple-light);
+      color: var(--purple);
+      border: 1px solid #ddd6fe;
+    }
+
+    .status-badge.expired {
+      background: #f1f5f9;
+      color: #64748b;
+      border: 1px solid #cbd5e1;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .action-group {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      justify-content: flex-end;
+    }
+
+    .status-select-sm {
+      font-size: 11px;
+      padding: 4px 6px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    /* Empty State */
+    .empty-state {
+      padding: 60px 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .empty-icon {
+      width: 48px;
+      height: 48px;
+      color: #94a3b8;
+    }
+
+    .empty-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .empty-text {
+      font-size: 13px;
+      color: var(--text-dim);
+      max-width: 400px;
+      margin: 0 0 12px;
+    }
+
+    /* Modal Dialogs */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--panel);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      max-width: 520px;
+      width: 100%;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      animation: modalFadeIn 0.15s ease-out;
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      color: var(--text-dim);
+    }
+    .modal-close:hover { color: var(--text); }
+
+    .modal-body {
+      padding: 20px;
+      font-size: 14px;
+      color: var(--text);
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+
+    .modal-footer {
+      padding: 12px 20px;
+      background: #f8fafc;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+      background: var(--danger-light);
+      border: 1px solid #fecaca;
+      color: var(--danger);
+      padding: 12px 16px;
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+
+    /* Retention note */
+    .retention-tag {
+      display: inline-block;
+      font-size: 11px;
+      color: var(--purple);
+      margin-top: 2px;
+    }
+
+    /* Toast Notification */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 12px 18px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 500;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: auto;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .toast-success {
+      background: #059669;
+    }
+    .toast-info {
+      background: #2563eb;
+    }
+    .toast-warning {
+      background: #d97706;
+    }
+    .toast-error {
+      background: #dc2626;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header>
+    <div class="header-inner">
+      <div class="brand-group">
+        <a href={`${base}admin/`.replace(/\/+/g, '/')} class="brand-link">
+          <span>TaskBridge</span>
+          <span class="brand-badge">Admin</span>
+        </a>
+      </div>
+
+      <div class="user-group">
+        <div class="admin-pill">
+          <span>Logged in as:</span>
+          <strong>{adminUser}</strong>
+        </div>
+        <a href={`${base}admin/editor/`.replace(/\/+/g, '/')} class="btn btn-primary btn-sm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          Create Opportunity
+        </a>
+        <form method="POST" action={`${base}api/admin/logout/`.replace(/\/+/g, '/')} style="margin:0;">
+          <button type="submit" class="btn btn-outline btn-sm">Sign Out</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main>
+
+    {dbError && (
+      <div class="alert-banner">
+        <strong>Database Notice:</strong> {dbError}
+      </div>
+    )}
+
+    <!-- Page Title & Actions -->
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Opportunity Directory</h1>
+        <p class="page-subtitle">Manage, publish, and monitor TaskBridge remote opportunities from D1 database storage.</p>
+      </div>
+    </div>
+
+    <!-- Summary Cards Grid -->
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card">
+        <div class="stat-label">Total Opportunities</div>
+        <div class="stat-value" id="statTotal">{stats.total}</div>
+        <div class="stat-desc">All records stored in Cloudflare D1</div>
+      </div>
+      <div class="stat-card open">
+        <div class="stat-label">Open / Published</div>
+        <div class="stat-value" id="statOpen">{stats.open}</div>
+        <div class="stat-desc">Live and eligible for public site builds</div>
+      </div>
+      <div class="stat-card draft">
+        <div class="stat-label">Drafts</div>
+        <div class="stat-value" id="statDraft">{stats.draft}</div>
+        <div class="stat-desc">Hidden from public website & sitemaps</div>
+      </div>
+      <div class="stat-card closed">
+        <div class="stat-label">Closed (7-Day Retention)</div>
+        <div class="stat-value" id="statClosed">{stats.closed}</div>
+        <div class="stat-desc">Retained for 7 days before automated purge</div>
+      </div>
+      <div class="stat-card expired">
+        <div class="stat-label">Expired</div>
+        <div class="stat-value" id="statExpired">{stats.expired}</div>
+        <div class="stat-desc">Past application window</div>
+      </div>
+    </div>
+
+    <!-- Filter and Search Toolbar -->
+    <div class="toolbar-card">
+      <div class="filter-group">
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Search by opportunity name, platform, or slug..."
+        />
+        <select id="statusFilter" class="filter-select">
+          <option value="">All Statuses</option>
+          <option value="open">Open (Published)</option>
+          <option value="draft">Draft</option>
+          <option value="closed">Closed</option>
+          <option value="expired">Expired</option>
+        </select>
+        <select id="categoryFilter" class="filter-select">
+          <option value="">All Categories</option>
+          <option value="ai-training">AI Training</option>
+          <option value="coding">Coding</option>
+          <option value="data-annotation">Data Annotation</option>
+          <option value="expert-projects">Expert Projects</option>
+          <option value="language-projects">Language Projects</option>
+          <option value="other-opportunities">Other Opportunities</option>
+        </select>
+        <button id="resetFiltersBtn" class="btn btn-outline btn-sm">Reset</button>
+      </div>
+      <div id="resultsCount" style="font-size: 13px; color: var(--text-dim);">
+        Showing <span id="countDisplay">{initialTotal}</span> records
+      </div>
+    </div>
+
+    <!-- Opportunity Table -->
+    <div class="table-container">
+      <table id="opportunitiesTable">
+        <thead>
+          <tr>
+            <th class="col-name">Opportunity Name</th>
+            <th>Platform</th>
+            <th>Category</th>
+            <th>Status</th>
+            <th>Posted Date</th>
+            <th>Last Updated</th>
+            <th style="text-align: right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <!-- Populated by JavaScript -->
+        </tbody>
+      </table>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="empty-state" style="display: none;">
+        <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+        </svg>
+        <h3 class="empty-title">No Opportunities Found</h3>
+        <p class="empty-text">No records matched your search filters or the database is currently empty.</p>
+        <a href={`${base}admin/editor/`.replace(/\/+/g, '/')} class="btn btn-primary btn-sm">Create New Opportunity</a>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="deleteModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">Confirm Opportunity Deletion</h3>
+        <button type="button" class="modal-close" onclick="closeDeleteModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>Are you sure you want to delete <strong id="deleteTargetName">this opportunity</strong>?</p>
+        <div style="background: var(--danger-light); border-left: 4px solid var(--danger); padding: 10px 14px; font-size: 13px; color: #991b1b; margin-top: 12px; border-radius: 4px;">
+          <strong>Warning:</strong> This action will permanently remove the active database record from Cloudflare D1. This action cannot be undone.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeDeleteModal()">Cancel</button>
+        <button type="button" id="confirmDeleteBtn" class="btn btn-danger btn-sm">Confirm Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Modal -->
+  <div id="previewModal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 620px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Opportunity Preview</h3>
+        <button type="button" class="modal-close" onclick="closePreviewModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="previewContent">
+        <!-- Rendered preview content -->
+      </div>
+      <div class="modal-footer">
+        <a id="previewEditLink" href="#" class="btn btn-primary btn-sm">Edit Opportunity</a>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closePreviewModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Client-side Table Controller -->
+  <script is:inline define:vars={{ initialListings, base, categoryLabels: CATEGORY_LABELS }}>
+    let currentListings = initialListings || [];
+    let pendingDeleteId = null;
+
+    const tableBody = document.getElementById('tableBody');
+    const emptyState = document.getElementById('emptyState');
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const resetFiltersBtn = document.getElementById('resetFiltersBtn');
+    const countDisplay = document.getElementById('countDisplay');
+
+    const deleteModal = document.getElementById('deleteModal');
+    const deleteTargetName = document.getElementById('deleteTargetName');
+    const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+
+    const previewModal = document.getElementById('previewModal');
+    const previewContent = document.getElementById('previewContent');
+    const previewEditLink = document.getElementById('previewEditLink');
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function renderTable(listings) {
+      if (!listings || listings.length === 0) {
+        tableBody.innerHTML = '';
+        emptyState.style.display = 'flex';
+        countDisplay.textContent = '0';
+        return;
+      }
+
+      emptyState.style.display = 'none';
+      countDisplay.textContent = String(listings.length);
+
+      const html = listings.map((item) => {
+        const catLabel = categoryLabels[item.category] || item.category || 'General';
+        const editUrl = `${base}admin/editor/?id=${item.id}`.replace(/\/+/g, '/');
+
+        let retentionHtml = '';
+        if (item.status === 'closed' && item.closed_at) {
+          const closedDateStr = item.closed_at.slice(0, 10);
+          retentionHtml = `<div class="retention-tag">Closed ${closedDateStr} (7-day retention)</div>`;
+        }
+
+        const featuredBadge = item.featured
+          ? '<span class="badge badge-featured">Featured</span>'
+          : '';
+        const linkTypeBadge = item.linkType === 'referral'
+          ? '<span class="badge badge-link">Referral</span>'
+          : '<span class="badge badge-link">Direct</span>';
+
+        return `
+          <tr data-id="${item.id}">
+            <td class="col-name">
+              <a href="${editUrl}" class="opportunity-title">${escapeHtml(item.name)}</a>
+              <div class="meta-badges">
+                ${featuredBadge}
+                ${linkTypeBadge}
+                <span style="font-size:11px; color:#64748b;">slug: ${escapeHtml(item.slug)}</span>
+              </div>
+            </td>
+            <td><strong>${escapeHtml(item.platform || '—')}</strong></td>
+            <td>${escapeHtml(catLabel)}</td>
+            <td>
+              <span class="status-badge ${item.status}">
+                <span class="status-dot"></span>
+                ${item.status}
+              </span>
+              ${retentionHtml}
+            </td>
+            <td>${escapeHtml(item.postedDate || '—')}</td>
+            <td>${escapeHtml(item.updated_at ? item.updated_at.slice(0, 10) : '—')}</td>
+            <td>
+              <div class="action-group">
+                <select class="status-select-sm" onchange="quickStatusChange(${item.id}, this.value)">
+                  <option value="draft" ${item.status === 'draft' ? 'selected' : ''}>Draft</option>
+                  <option value="open" ${item.status === 'open' ? 'selected' : ''}>Open</option>
+                  <option value="closed" ${item.status === 'closed' ? 'selected' : ''}>Closed</option>
+                  <option value="expired" ${item.status === 'expired' ? 'selected' : ''}>Expired</option>
+                </select>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openPreview(${item.id})">Preview</button>
+                <a href="${editUrl}" class="btn btn-outline btn-sm">Edit</a>
+                <button type="button" class="btn btn-danger btn-sm" onclick="openDeleteModal(${item.id}, '${escapeHtml(item.name.replace(/'/g, "\\'"))}')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tableBody.innerHTML = html;
+    }
+
+    async function fetchListings() {
+      const search = searchInput.value.trim();
+      const status = statusFilter.value;
+      const category = categoryFilter.value;
+
+      const params = new URLSearchParams();
+      if (search) params.set('search', search);
+      if (status) params.set('status', status);
+      if (category) params.set('category', category);
+      params.set('limit', '100');
+
+      try {
+        const res = await fetch(`${base}api/admin/listings/?${params.toString()}`.replace(/\/+/g, '/'));
+        if (res.ok) {
+          const data = await res.json();
+          currentListings = data.listings || [];
+          renderTable(currentListings);
+        }
+      } catch (err) {
+        console.error('Error fetching filtered listings:', err);
+      }
+    }
+
+    async function refreshStats() {
+      try {
+        const res = await fetch(`${base}api/admin/stats/`.replace(/\/+/g, '/'));
+        if (res.ok) {
+          const data = await res.json();
+          if (data.stats) {
+            document.getElementById('statTotal').textContent = data.stats.total;
+            document.getElementById('statOpen').textContent = data.stats.open;
+            document.getElementById('statDraft').textContent = data.stats.draft;
+            document.getElementById('statClosed').textContent = data.stats.closed;
+            document.getElementById('statExpired').textContent = data.stats.expired;
+          }
+        }
+      } catch (err) {
+        console.error('Error refreshing stats:', err);
+      }
+    }
+
+    window.quickStatusChange = async function(id, newStatus) {
+      const item = currentListings.find(l => l.id === id);
+      if (!item) return;
+
+      if (newStatus !== 'draft' && (!item.url || !item.url.trim())) {
+        alert('Cannot publish opportunity without an application URL. Please edit the opportunity and supply a URL.');
+        renderTable(currentListings);
+        return;
+      }
+
+      try {
+        const payload = { ...item, status: newStatus };
+        const res = await fetch(`${base}api/admin/listings/${id}/`.replace(/\/+/g, '/'), {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const idx = currentListings.findIndex(l => l.id === id);
+          if (idx !== -1 && data.listing) {
+            currentListings[idx] = data.listing;
+          }
+          renderTable(currentListings);
+          refreshStats();
+          const msg = data.message || 'Saved.';
+          const toastType = data.deployHook?.triggered
+            ? (data.deployHook?.status === 'accepted' ? 'success' : 'warning')
+            : (data.deployHook?.status === 'not_configured' ? 'warning' : 'info');
+          showToast(msg, toastType);
+        } else {
+          const errData = await res.json();
+          alert('Failed to update status: ' + (errData.error || res.statusText));
+          renderTable(currentListings);
+        }
+      } catch (err) {
+        alert('Network error while updating status');
+        renderTable(currentListings);
+      }
+    };
+
+    window.openDeleteModal = function(id, name) {
+      pendingDeleteId = id;
+      deleteTargetName.textContent = `"${name}"`;
+      deleteModal.classList.add('active');
+    };
+
+    window.closeDeleteModal = function() {
+      pendingDeleteId = null;
+      deleteModal.classList.remove('active');
+    };
+
+    confirmDeleteBtn.addEventListener('click', async () => {
+      if (!pendingDeleteId) return;
+
+      try {
+        const res = await fetch(`${base}api/admin/listings/${pendingDeleteId}/`.replace(/\/+/g, '/'), {
+          method: 'DELETE',
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          currentListings = currentListings.filter(l => l.id !== pendingDeleteId);
+          renderTable(currentListings);
+          refreshStats();
+          closeDeleteModal();
+          const msg = data.message || 'Deleted.';
+          const toastType = data.deployHook?.triggered
+            ? (data.deployHook?.status === 'accepted' ? 'success' : 'warning')
+            : (data.deployHook?.status === 'not_configured' ? 'warning' : 'info');
+          showToast(msg, toastType);
+        } else {
+          const errData = await res.json();
+          alert('Delete failed: ' + (errData.error || res.statusText));
+        }
+      } catch (err) {
+        alert('Network error during deletion');
+      }
+    });
+
+    window.openPreview = function(id) {
+      const item = currentListings.find(l => l.id === id);
+      if (!item) return;
+
+      const catLabel = categoryLabels[item.category] || item.category || 'General';
+      const skillsHtml = (item.skills || []).map(s => `<span class="badge badge-link">${escapeHtml(s)}</span>`).join(' ');
+
+      previewContent.innerHTML = `
+        <div style="border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 14px;">
+          <div style="font-size: 12px; color: var(--primary); font-weight: 600; text-transform: uppercase;">${escapeHtml(item.platform)} · ${escapeHtml(catLabel)}</div>
+          <h2 style="margin: 4px 0 8px; font-size: 18px; color: var(--text);">${escapeHtml(item.name)}</h2>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <span class="status-badge ${item.status}"><span class="status-dot"></span>${item.status}</span>
+            <span class="badge badge-link">${escapeHtml(item.linkType)} link</span>
+            ${item.featured ? '<span class="badge badge-featured">Featured</span>' : ''}
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13px; margin-bottom: 14px;">
+          <div><strong>Work Type:</strong> ${escapeHtml(item.workType || 'Not specified')}</div>
+          <div><strong>Payment:</strong> ${escapeHtml(item.payment || 'Not specified')}</div>
+          <div><strong>Experience:</strong> ${escapeHtml(item.experience || 'Not specified')}</div>
+          <div><strong>Eligibility:</strong> ${escapeHtml(item.eligibility || 'Not specified')}</div>
+          <div><strong>Posted Date:</strong> ${escapeHtml(item.postedDate || '—')}</div>
+          <div><strong>Verified Date:</strong> ${escapeHtml(item.verifiedDate || '—')}</div>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <strong style="font-size: 12px; display: block; margin-bottom: 4px;">Skills Required:</strong>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">${skillsHtml || '<span style="color:#94a3b8; font-size:12px;">None specified</span>'}</div>
+        </div>
+
+        <div style="margin-bottom: 14px;">
+          <strong style="font-size: 12px; display: block; margin-bottom: 4px;">Description:</strong>
+          <div style="font-size: 13px; color: var(--text-dim); white-space: pre-line; background: #f8fafc; padding: 10px; border-radius: 6px; border: 1px solid var(--line);">${escapeHtml(item.description || 'No description provided.')}</div>
+        </div>
+
+        <div style="font-size: 13px;">
+          <strong>Application URL:</strong>
+          ${item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); word-break: break-all;">${escapeHtml(item.url)}</a>` : '<span style="color:#94a3b8;">None (Draft)</span>'}
+        </div>
+      `;
+
+      previewEditLink.href = `${base}admin/editor/?id=${item.id}`.replace(/\/+/g, '/');
+      previewModal.classList.add('active');
+    };
+
+    window.closePreviewModal = function() {
+      previewModal.classList.remove('active');
+    };
+
+    // Filter event listeners with debounce
+    let debounceTimer;
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(fetchListings, 250);
+    });
+
+    statusFilter.addEventListener('change', fetchListings);
+    categoryFilter.addEventListener('change', fetchListings);
+
+    resetFiltersBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      statusFilter.value = '';
+      categoryFilter.value = '';
+      fetchListings();
+    });
+
+    // Close modals on clicking overlay background
+    window.addEventListener('click', (e) => {
+      if (e.target === deleteModal) closeDeleteModal();
+      if (e.target === previewModal) closePreviewModal();
+    });
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = `toast toast-${type}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add('show'));
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 250);
+      }, 4000);
+    }
+
+    // Initial render
+    renderTable(currentListings);
+  </script>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+</body>
+</html>

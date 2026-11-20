@@ -1,0 +1,24 @@
+# Build output
+dist/
+.astro/
+
+# Dependencies
+node_modules/
+
+# Cloudflare & Wrangler local state
+.wrangler/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# Generated listings from D1 (keep directory via .gitkeep)
+src/content/listings/generated/*.json
