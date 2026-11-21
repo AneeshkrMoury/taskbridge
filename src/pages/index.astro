@@ -1,13 +1,12 @@
-
 ---
 export const prerender = false;
 
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import CategoryBox from '../components/CategoryBox.astro';
+import ListingRow from '../components/ListingRow.astro';
 import { sortD1Listings } from '../lib/sort-d1';
 import { getD1, getPublicOpportunities } from '../lib/db';
-import { SITE_TITLE, SITE_TAGLINE, PER_CATEGORY } from '../consts';
+import { SITE_TITLE, SITE_TAGLINE } from '../consts';
 
 Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
 
@@ -19,26 +18,18 @@ try {
   console.error('[homepage] Error reading listings from D1:', err);
 }
 
-const listings = rawListings.map((item) => ({ data: item }));
 const categories = (await getCollection('categories')).sort(
   (a, b) => a.data.order - b.data.order || a.data.name.localeCompare(b.data.name)
 );
+const categoryMap = new Map(categories.map((c) => [c.data.slug, c.data.name]));
 
 const platforms = [...new Set(
   rawListings.map((item) => item.platform).filter(Boolean)
 )].sort();
 
-const sections = categories.map((category) => {
-  const matchingRecords = rawListings.filter((l) => l.category === category.data.slug);
-  const sorted = sortD1Listings(matchingRecords, 'featured');
-  const mine = sorted.map((item) => ({ data: item }));
-
-  return {
-    category,
-    listings: mine,
-    total: mine.length,
-  };
-});
+// Sort raw listings by 'featured' (featured first, then newest)
+const sortedRecords = sortD1Listings(rawListings, 'featured');
+const sortedListings = sortedRecords.map((item) => ({ data: item }));
 ---
 
 <BaseLayout>
@@ -46,7 +37,7 @@ const sections = categories.map((category) => {
     <h1>Find Remote Projects. Discover New Opportunities.</h1>
     <p class="landing-tagline">{SITE_TAGLINE}</p>
     <p class="landing-meta">
-      {listings.length} opportunities across {categories.length} categories
+      {sortedListings.length} opportunities across {categories.length} categories
     </p>
   </div>
 
@@ -82,27 +73,29 @@ const sections = categories.map((category) => {
     No matching opportunities found. Try changing your search or filters.
   </p>
 
-  {sections.length === 0 ? (
-    <p class="landing-meta">
-      No categories available yet.
-    </p>
-  ) : (
-    <div class="category-grid" id="category-results">
-      {sections.map((s) => (
-        <section
-          class="category-filter-item"
-          data-category={s.category.data.slug}
-          data-total={s.total}
-        >
-          <CategoryBox
-            category={s.category}
-            listings={s.listings}
-            total={s.total}
-          />
-        </section>
-      ))}
+  <section class="feed-section" aria-label="Latest Opportunities">
+    <div class="feed-header">
+      <h2 class="feed-title">Latest Opportunities</h2>
+      <p class="feed-subtitle">Explore verified remote and project-based opportunities.</p>
     </div>
-  )}
+
+    {sortedListings.length === 0 ? (
+      <p class="landing-meta">
+        No opportunities available yet. Check back soon for new projects.
+      </p>
+    ) : (
+      <div class="category-sites feed-grid" id="opportunities-feed">
+        {sortedListings.map((l, i) => (
+          <ListingRow
+            listing={l}
+            rank={i + 1}
+            showCategory={true}
+            categoryName={l.data.category ? categoryMap.get(l.data.category) : undefined}
+          />
+        ))}
+      </div>
+    )}
+  </section>
 </BaseLayout>
 
 <script>
@@ -118,87 +111,38 @@ const sections = categories.map((category) => {
     const platform = platformFilter?.value ?? '';
     const onlyOpen = openOnly?.checked ?? false;
 
-    const isFiltering = Boolean(search || platform || onlyOpen);
     let totalMatchingListings = 0;
-    let visibleSectionsCount = 0;
+    const items = document.querySelectorAll<HTMLElement>('.site-item');
 
-    document.querySelectorAll<HTMLElement>('.category-filter-item').forEach((section) => {
-      const sectionCategory = section.dataset.category ?? '';
-      const totalListingsInSection = Number(section.dataset.total || '0');
-      const categoryMatches = !category || sectionCategory === category;
+    items.forEach((item) => {
+      const name = item.dataset.name ?? '';
+      const desc = item.dataset.description ?? '';
+      const itemPlatform = item.dataset.platform ?? '';
+      const skills = item.dataset.skills ?? '';
+      const itemStatus = item.dataset.status ?? '';
+      const itemCategory = item.dataset.category ?? '';
 
-      if (!categoryMatches) {
-        section.hidden = true;
-        return;
-      }
+      const searchMatches =
+        !search ||
+        name.includes(search) ||
+        desc.includes(search) ||
+        itemPlatform.toLowerCase().includes(search) ||
+        skills.includes(search);
 
-      const items = section.querySelectorAll<HTMLElement>('.site-item');
-      const viewAllLink = section.querySelector<HTMLElement>('.view-all-link');
-      let sectionMatchesCount = 0;
+      const categoryMatches = !category || itemCategory === category;
+      const platformMatches = !platform || itemPlatform === platform;
+      const statusMatches = !onlyOpen || itemStatus === 'open';
 
-      if (totalListingsInSection === 0) {
-        const showEmptyCategory = !isFiltering;
-        section.hidden = !showEmptyCategory;
-        if (showEmptyCategory) {
-          visibleSectionsCount++;
-        }
-        return;
-      }
+      const visible = searchMatches && categoryMatches && platformMatches && statusMatches;
+      item.hidden = !visible;
 
-      items.forEach((item) => {
-        const isExtra = item.dataset.extra === 'true';
-
-        if (!isFiltering) {
-          item.hidden = isExtra;
-          if (!isExtra) {
-            sectionMatchesCount++;
-            totalMatchingListings++;
-          }
-        } else {
-          const name = item.dataset.name ?? '';
-          const desc = item.dataset.description ?? '';
-          const itemPlatform = item.dataset.platform ?? '';
-          const skills = item.dataset.skills ?? '';
-          const itemStatus = item.dataset.status ?? '';
-
-          const searchMatches =
-            !search ||
-            name.includes(search) ||
-            desc.includes(search) ||
-            itemPlatform.toLowerCase().includes(search) ||
-            skills.includes(search);
-
-          const platformMatches = !platform || itemPlatform === platform;
-          const statusMatches = !onlyOpen || itemStatus === 'open';
-
-          const visible = searchMatches && platformMatches && statusMatches;
-          item.hidden = !visible;
-
-          if (visible) {
-            sectionMatchesCount++;
-            totalMatchingListings++;
-          }
-        }
-      });
-
-      if (viewAllLink) {
-        viewAllLink.hidden = isFiltering;
-      }
-
-      const showSection = isFiltering ? sectionMatchesCount > 0 : true;
-      section.hidden = !showSection;
-
-      if (showSection) {
-        visibleSectionsCount++;
+      if (visible) {
+        totalMatchingListings++;
       }
     });
 
     if (noResults) {
-      if (isFiltering) {
-        noResults.hidden = totalMatchingListings > 0;
-      } else {
-        noResults.hidden = visibleSectionsCount > 0;
-      }
+      noResults.hidden = totalMatchingListings > 0;
     }
   }
 
@@ -213,15 +157,32 @@ const sections = categories.map((category) => {
     display: none !important;
   }
 
-  .category-grid {
-    display: flex;
-    flex-direction: column;
-    gap: 32px;
-    width: 100%;
+  .feed-section {
+    margin: 8px 0 48px;
   }
 
-  .category-filter-item {
-    width: 100%;
+  .feed-header {
+    margin-bottom: 20px;
+  }
+
+  .feed-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text, #0f172a);
+    margin: 0 0 6px 0;
+    letter-spacing: -0.01em;
+  }
+
+  .feed-subtitle {
+    font-size: 14.5px;
+    color: var(--text-dim, #64748b);
+    margin: 0;
+  }
+
+  .feed-grid {
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: var(--radius, 14px);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
   }
 
   .directory-filters {
@@ -309,7 +270,6 @@ const sections = categories.map((category) => {
     line-height: 1.5;
   }
 
-  .category-filter-item[hidden],
   .site-item[hidden],
   #no-results[hidden] {
     display: none;

@@ -127,7 +127,8 @@ try {
   const [payload, signature] = validToken.split('.');
 
   // Tamper with signature
-  const tamperedSig = signature.slice(0, -2) + (signature.slice(-1) === 'a' ? 'b' : 'a') + signature.slice(-1);
+  const lastChar = signature.slice(-1);
+  const tamperedSig = signature.slice(0, -1) + (lastChar === 'a' ? 'b' : 'a');
   const tamperedToken = `${payload}.${tamperedSig}`;
 
   const sigResult = await verifySessionToken(tamperedToken, FAKE_SECRET);

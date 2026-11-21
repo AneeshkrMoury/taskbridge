@@ -51,6 +51,7 @@ const displayDate = d.postedDate || d.verifiedDate || null;
   data-platform={d.platform || ''}
   data-skills={allSkills.join(' ').toLowerCase()}
   data-status={status}
+  data-category={d.category || ''}
   data-extra={isExtra ? 'true' : 'false'}
   hidden={isExtra ? true : undefined}
 >
