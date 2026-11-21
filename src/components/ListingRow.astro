@@ -1,4 +1,3 @@
-
 ---
 interface Props {
   listing: {
@@ -30,59 +29,151 @@ interface Props {
 
 const { listing, rank = 0, categoryName, showCategory = false, isExtra = false } = Astro.props;
 const d = listing.data;
-const initial = d.name.slice(0, 1).toUpperCase();
+const initial = (d.platform || d.name).slice(0, 1).toUpperCase();
 const status = d.status ?? 'open';
 const categoryDisplay = categoryName || d.category;
+const base = import.meta.env.BASE_URL;
+const detailUrl = `${base}l/${d.slug}/`.replace(/\/+/g, '/');
+
+// Limit visible skills on card to maximum 3
+const allSkills = Array.isArray(d.skills) ? d.skills : [];
+const visibleSkills = allSkills.slice(0, 3);
+const remainingSkillsCount = Math.max(0, allSkills.length - 3);
+
+// Format date display
+const displayDate = d.postedDate || d.verifiedDate || null;
 ---
 
 <div
-  class={`site-item rank-${rank}`}
+  class={`site-item job-card rank-${rank}`}
   data-name={d.name.toLowerCase()}
   data-description={(d.description || '').toLowerCase()}
   data-platform={d.platform || ''}
-  data-skills={(d.skills || []).join(' ').toLowerCase()}
+  data-skills={allSkills.join(' ').toLowerCase()}
   data-status={status}
   data-extra={isExtra ? 'true' : 'false'}
   hidden={isExtra ? true : undefined}
 >
-  <a
-    href={`${import.meta.env.BASE_URL}l/${d.slug}/`.replace(/\/+/g, '/')}
-    class="site-name-link"
-  >
-    <div class="left">
-      {d.favicon
-        ? <img src={d.favicon} alt="" class="site-favicon" width="24" height="24" loading="lazy" decoding="async" />
-        : <span class="site-favicon site-favicon--placeholder" aria-hidden="true">{initial}</span>}
+  <div class="job-card-inner">
+    <!-- Top Row: Icon + Platform & Badges -->
+    <div class="job-card-header">
+      <div class="job-card-brand">
+        {d.favicon ? (
+          <img
+            src={d.favicon}
+            alt=""
+            class="job-card-icon"
+            width="38"
+            height="38"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <span class="job-card-icon job-card-icon--placeholder" aria-hidden="true">
+            {initial}
+          </span>
+        )}
+        <div class="job-card-identity">
+          {d.platform && <span class="job-card-platform">{d.platform}</span>}
+          {(showCategory && categoryDisplay) && (
+            <span class="job-card-category">{categoryDisplay}</span>
+          )}
+        </div>
+      </div>
 
-      <span class="site-name">{d.name}</span>
-
-      {d.featured && <span class="badge-featured">Featured</span>}
+      <div class="job-card-status-wrap">
+        {d.featured && <span class="badge-featured">Featured</span>}
+        <span class={`status-badge status-badge--${status}`}>
+          <span class="status-dot"></span>
+          <span class="status-text">{status === 'open' ? 'Open' : status === 'closed' ? 'Closed' : 'Expired'}</span>
+        </span>
+      </div>
     </div>
 
-    <span class={`project-status project-status--${status}`}>
-      {status === 'open' ? 'Open' : status === 'closed' ? 'Closed' : 'Expired'}
-    </span>
-  </a>
+    <!-- Opportunity Title Link -->
+    <h3 class="job-card-title">
+      <a href={detailUrl} title={d.name}>
+        {d.name}
+      </a>
+    </h3>
 
-  {d.platform && (
-    <div class="project-platform">Platform: {d.platform}</div>
-  )}
+    <!-- Key Metadata Grid (Icons & Values inspired by Reference Image 1) -->
+    <div class="job-card-meta-grid">
+      {d.workType && (
+        <div class="meta-item" title={`Work Type: ${d.workType}`}>
+          <svg class="meta-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+          </svg>
+          <span class="meta-text">{d.workType}</span>
+        </div>
+      )}
 
-  {d.description && (
-    <div class="site-description floater">
-      <span class="text">{d.description}</span>
+      {d.eligibility && (
+        <div class="meta-item" title={`Location / Eligibility: ${d.eligibility}`}>
+          <svg class="meta-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"></path>
+            <circle cx="12" cy="10" r="3"></circle>
+          </svg>
+          <span class="meta-text">{d.eligibility}</span>
+        </div>
+      )}
+
+      {d.payment && (
+        <div class="meta-item meta-item--payment" title={`Compensation: ${d.payment}`}>
+          <svg class="meta-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <line x1="12" y1="8" x2="12" y2="16"></line>
+            <line x1="8" y1="12" x2="16" y2="12"></line>
+          </svg>
+          <span class="meta-text payment-text">{d.payment}</span>
+        </div>
+      )}
+
+      {d.experience && (
+        <div class="meta-item" title={`Experience: ${d.experience}`}>
+          <svg class="meta-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span class="meta-text">{d.experience}</span>
+        </div>
+      )}
     </div>
-  )}
 
-  {(d.skills && d.skills.length > 0) && (
-    <div class="project-meta">Skills: {d.skills.join(', ')}</div>
-  )}
+    <!-- Skills Required Pills (max 3 displayed + counter) -->
+    {visibleSkills.length > 0 && (
+      <div class="job-card-skills" aria-label="Skills required">
+        {visibleSkills.map((skill) => (
+          <span class="skill-pill">{skill}</span>
+        ))}
+        {remainingSkillsCount > 0 && (
+          <span class="skill-pill skill-pill--more">+{remainingSkillsCount}</span>
+        )}
+      </div>
+    )}
 
-  {(showCategory && categoryDisplay) && (
-    <div class="project-meta">Category: {categoryDisplay}</div>
-  )}
-  {d.workType && <div class="project-meta">Work type: {d.workType}</div>}
-  {d.eligibility && <div class="project-meta">Eligibility: {d.eligibility}</div>}
-  {d.payment && <div class="project-meta">Payment: {d.payment}</div>}
-  {d.postedDate && <div class="project-meta">Posted: {d.postedDate}</div>}
+    <!-- Card Footer: Posted Date + Internal Apply Action -->
+    <div class="job-card-footer">
+      <div class="job-card-date">
+        {displayDate ? (
+          <span>Posted {displayDate}</span>
+        ) : (
+          <span>Verified opportunity</span>
+        )}
+      </div>
+
+      <a
+        href={detailUrl}
+        class={`btn-card-apply ${status !== 'open' ? 'btn-card-apply--muted' : ''}`}
+        aria-label={`View details and apply for ${d.name}`}
+      >
+        <span>{status === 'open' ? 'Apply' : 'Details'}</span>
+        <svg class="btn-arrow" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+          <polyline points="12 5 19 12 12 19"></polyline>
+        </svg>
+      </a>
+    </div>
+  </div>
 </div>

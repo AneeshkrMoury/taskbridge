@@ -12,7 +12,7 @@
     "check": "astro check",
     "deploy": "wrangler deploy --config dist/server/wrangler.json",
     "deploy:cleanup": "wrangler deploy --config wrangler.cleanup.jsonc",
-    "test": "node --experimental-strip-types tests/test-admin-auth.mjs && node tests/test-d1-sync.mjs && node --experimental-strip-types tests/test-admin-dashboard-d1.mjs && node --experimental-strip-types tests/test-cleanup-cron.mjs && node --experimental-strip-types tests/test-deploy-hook.mjs && node --experimental-strip-types tests/test-public-d1.mjs",
+    "test": "node --experimental-strip-types tests/test-admin-auth.mjs && node tests/test-d1-sync.mjs && node --experimental-strip-types tests/test-admin-dashboard-d1.mjs && node --experimental-strip-types tests/test-cleanup-cron.mjs && node --experimental-strip-types tests/test-deploy-hook.mjs && node --experimental-strip-types tests/test-public-d1.mjs && node --experimental-strip-types tests/test-format-description.mjs",
     "test:runtime": "node --experimental-strip-types scripts/verify-wrangler-runtime.mjs"
   },
   "dependencies": {

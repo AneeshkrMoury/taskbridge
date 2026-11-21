@@ -4,6 +4,7 @@ export const prerender = false;
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getD1, getPublicOpportunityBySlug } from '../../lib/db';
+import { formatOpportunityDescription } from '../../lib/format-description';
 
 Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
 
@@ -31,8 +32,11 @@ const category = d.category
   ? categories.find((c) => c.data.slug === d.category) ?? null
   : null;
 
+const categoryName = category?.data.name || d.category || '';
 const status = d.status ?? 'open';
+const initial = (d.platform || d.name).slice(0, 1).toUpperCase();
 
+// SEO & Structured Data
 const homeUrl = new URL(base, Astro.site ?? Astro.url).href;
 const pageUrl = new URL(Astro.url.pathname, Astro.site ?? Astro.url).href;
 
@@ -80,13 +84,18 @@ const webPageSchema: Record<string, unknown> = {
 };
 
 if (d.description) {
-  webPageSchema.description = d.description;
+  webPageSchema.description = d.description.slice(0, 200);
 }
 
 const jsonld = [breadcrumbSchema, webPageSchema];
+
+// Formatted description HTML
+const formattedDescriptionHtml = formatOpportunityDescription(d.description);
+const skillsList = Array.isArray(d.skills) ? d.skills : [];
 ---
 
-<BaseLayout title={d.name} description={d.description} jsonld={jsonld}>
+<BaseLayout title={d.name} description={d.description?.slice(0, 160)} jsonld={jsonld}>
+  <!-- Breadcrumbs -->
   <nav class="breadcrumbs" aria-label="Breadcrumb">
     <a href={base}>Home</a>
     {category && (
@@ -98,84 +107,176 @@ const jsonld = [breadcrumbSchema, webPageSchema];
       </>
     )}
     <span>/</span>
-    {d.name}
+    <span class="breadcrumb-current">{d.name}</span>
   </nav>
 
-  <article class="listing-detail">
-    <div class="listing-head">
-      {d.favicon && (
-        <img
-          class="listing-favicon"
-          src={d.favicon}
-          alt=""
-          width="48"
-          height="48"
-          decoding="async"
-        />
-      )}
+  <article class="detail-container">
+    <!-- Header Section (Inspired by Reference Image 3) -->
+    <header class="detail-header">
+      <div class="detail-eyebrow">
+        {d.platform && <span class="platform-tag">{d.platform}</span>}
+        {categoryName && (
+          <>
+            <span class="eyebrow-sep">·</span>
+            <span class="category-tag">{categoryName}</span>
+          </>
+        )}
+      </div>
 
-      <h1>{d.name}</h1>
+      <div class="detail-title-wrap">
+        {d.favicon ? (
+          <img
+            class="detail-favicon"
+            src={d.favicon}
+            alt=""
+            width="48"
+            height="48"
+            decoding="async"
+          />
+        ) : (
+          <span class="detail-favicon detail-favicon--placeholder" aria-hidden="true">
+            {initial}
+          </span>
+        )}
+        <h1 class="detail-title">{d.name}</h1>
+      </div>
 
-      {d.featured && <span class="badge-featured">Featured</span>}
+      <div class="detail-badges-row">
+        <span class={`status-badge status-badge--${status}`}>
+          <span class="status-dot"></span>
+          <span>{status === 'open' ? 'Open' : status === 'closed' ? 'Closed' : 'Expired'}</span>
+        </span>
 
-      <span class={`project-status project-status--${status}`}>
-        {status === 'open' ? 'Open' : status === 'closed' ? 'Closed' : 'Expired'}
-      </span>
-    </div>
+        <span class="badge-link-type">
+          {d.linkType === 'referral' ? 'Referral link' : 'Direct link'}
+        </span>
 
-    {d.platform && (
-      <p class="project-meta"><strong>Platform:</strong> {d.platform}</p>
-    )}
+        {d.featured && <span class="badge-featured">Featured</span>}
+      </div>
+    </header>
 
-    {d.description && <p class="page-head-desc">{d.description}</p>}
+    <!-- Information Grid (Key Fields Organized Cleanly) -->
+    <section class="detail-meta-panel" aria-label="Opportunity Details">
+      <h2 class="section-subheading">Opportunity Overview</h2>
+      <div class="meta-grid-2col">
+        {d.workType && (
+          <div class="meta-field">
+            <span class="meta-label">Work Type</span>
+            <span class="meta-value">{d.workType}</span>
+          </div>
+        )}
 
-    <div class="project-details">
-      {d.category && (
-        <p><strong>Category:</strong> {category?.data.name ?? d.category}</p>
-      )}
-      {d.skills?.length > 0 && (
-        <p><strong>Skills required:</strong> {d.skills.join(', ')}</p>
-      )}
-      {d.eligibility && (
-        <p><strong>Location / Eligibility:</strong> {d.eligibility}</p>
-      )}
-      {d.workType && (
-        <p><strong>Work type:</strong> {d.workType}</p>
-      )}
-      {d.experience && (
-        <p><strong>Experience:</strong> {d.experience}</p>
-      )}
-      {d.payment && (
-        <p><strong>Payment:</strong> {d.payment}</p>
-      )}
-      {d.postedDate && (
-        <p><strong>Posted:</strong> {d.postedDate}</p>
-      )}
-      {d.verifiedDate && (
-        <p><strong>Last verified:</strong> {d.verifiedDate}</p>
-      )}
-    </div>
+        {d.payment && (
+          <div class="meta-field">
+            <span class="meta-label">Payment / Compensation</span>
+            <span class="meta-value meta-value--highlight">{d.payment}</span>
+          </div>
+        )}
 
-    {d.linkType === 'referral' && (
-      <p class="project-meta"><em>This application link is a referral link.</em></p>
-    )}
+        {d.experience && (
+          <div class="meta-field">
+            <span class="meta-label">Experience Required</span>
+            <span class="meta-value">{d.experience}</span>
+          </div>
+        )}
 
-    {status === 'open' ? (
-      <p class="listing-actions">
-        <a class="btn-primary" href={d.url} target="_blank" rel="nofollow noopener">
-          View opportunity
-          <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M13.2 5.6 11.8 7l4 4H4v2h11.8l-4 4 1.4 1.4L19.6 12z"/>
+        {d.eligibility && (
+          <div class="meta-field">
+            <span class="meta-label">Location / Eligibility</span>
+            <span class="meta-value">{d.eligibility}</span>
+          </div>
+        )}
+
+        {d.postedDate && (
+          <div class="meta-field">
+            <span class="meta-label">Posted Date</span>
+            <span class="meta-value">{d.postedDate}</span>
+          </div>
+        )}
+
+        {d.verifiedDate && (
+          <div class="meta-field">
+            <span class="meta-label">Last Verified</span>
+            <span class="meta-value">{d.verifiedDate}</span>
+          </div>
+        )}
+      </div>
+
+      {skillsList.length > 0 && (
+        <div class="meta-skills-row">
+          <span class="meta-label">Skills Required</span>
+          <div class="skills-pill-group">
+            {skillsList.map((skill: string) => (
+              <span class="skill-tag">{skill}</span>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+
+    <!-- Structured Description Section (Formatted with Headings & Lists) -->
+    <section class="detail-description-panel" aria-label="Role Description">
+      <h2 class="section-subheading">About the Opportunity</h2>
+      <div class="formatted-description" set:html={formattedDescriptionHtml} />
+    </section>
+
+    <!-- Application Action Section -->
+    <section class="detail-apply-panel" aria-label="Application Action">
+      {status === 'open' ? (
+        <div class="apply-action-box">
+          <a
+            class="btn-apply-primary"
+            href={d.url}
+            target="_blank"
+            rel="nofollow noopener"
+          >
+            <span>Apply Now</span>
+            <svg class="external-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+          </a>
+
+          {d.linkType === 'referral' && (
+            <div class="referral-disclosure">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              <span>This application link is a referral link. TaskBridge may earn a referral fee at no extra cost to you.</span>
+            </div>
+          )}
+        </div>
+      ) : status === 'closed' ? (
+        <div class="status-notice-box status-notice-box--closed">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="15" y1="9" x2="9" y2="15"></line>
+            <line x1="9" y1="9" x2="15" y2="15"></line>
           </svg>
-        </a>
-      </p>
-    ) : (
-      <p>This opportunity is no longer accepting applications.</p>
-    )}
+          <div>
+            <strong>Application Closed:</strong>
+            <p>This opportunity is no longer accepting applications. Browse other open projects on TaskBridge.</p>
+          </div>
+        </div>
+      ) : (
+        <div class="status-notice-box status-notice-box--expired">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 14 14"></polyline>
+          </svg>
+          <div>
+            <strong>Opportunity Expired:</strong>
+            <p>The application deadline for this project has passed.</p>
+          </div>
+        </div>
+      )}
 
-    <p class="project-disclaimer">
-      Always check the platform's official opportunity page for the latest
-      requirements and application details.
-    </p>
+      <p class="official-disclaimer">
+        Always check the platform's official opportunity page for the latest requirements and verified application details.
+      </p>
+    </section>
   </article>
 </BaseLayout>
