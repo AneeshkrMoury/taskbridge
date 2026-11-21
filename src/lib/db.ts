@@ -558,6 +558,197 @@ export async function deleteOpportunity(db: any, id: number): Promise<{ success:
 }
 
 // -------------------------------------------------------------
+// Public Read Operations (D1 Dynamic Pages)
+// -------------------------------------------------------------
+
+/**
+ * SQL WHERE clause fragment for publicly visible opportunities.
+ * Drafts are excluded. Open and expired are always visible.
+ * Closed opportunities are visible only within 7 days of closed_at.
+ */
+export const PUBLIC_VISIBILITY_WHERE = `
+  status != 'draft' 
+  AND (
+    status = 'open' 
+    OR status = 'expired' 
+    OR (status = 'closed' AND closed_at IS NOT NULL AND closed_at >= datetime('now', '-7 days'))
+  )
+`;
+
+export interface PublicOpportunitiesOptions {
+  category?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * Returns all publicly visible opportunities with optional category filter,
+ * search, and pagination. Sorted by featured DESC, posted_date DESC NULLS LAST, name ASC.
+ */
+export async function getPublicOpportunities(
+  db: any,
+  options: PublicOpportunitiesOptions = {}
+): Promise<ListingRecord[]> {
+  const conditions: string[] = [PUBLIC_VISIBILITY_WHERE];
+  const params: any[] = [];
+
+  if (options.category) {
+    conditions.push('category = ?');
+    params.push(options.category);
+  }
+
+  if (options.search && options.search.trim()) {
+    const term = `%${options.search.trim()}%`;
+    conditions.push('(name LIKE ? OR description LIKE ? OR platform LIKE ? OR skills LIKE ?)');
+    params.push(term, term, term, term);
+  }
+
+  const whereClause = `WHERE ${conditions.join(' AND ')}`;
+  let sql = `
+    SELECT * FROM listings
+    ${whereClause}
+    ORDER BY featured DESC, posted_date DESC NULLS LAST, name ASC
+  `;
+
+  if (options.limit !== undefined) {
+    sql += ' LIMIT ?';
+    params.push(options.limit);
+    if (options.offset !== undefined) {
+      sql += ' OFFSET ?';
+      params.push(options.offset);
+    }
+  }
+
+  const { results } = await db.prepare(sql).bind(...params).all();
+  return (results || []).map(mapRowToListing);
+}
+
+/**
+ * Returns a single publicly visible opportunity by slug, or null.
+ * Checks both slug match AND visibility clause.
+ */
+export async function getPublicOpportunityBySlug(
+  db: any,
+  slug: string
+): Promise<ListingRecord | null> {
+  const sql = `
+    SELECT * FROM listings
+    WHERE slug = ? AND ${PUBLIC_VISIBILITY_WHERE}
+  `;
+  const row = await db.prepare(sql).bind(slug).first();
+  return row ? mapRowToListing(row) : null;
+}
+
+/**
+ * Returns a Record mapping category slug to the count of publicly visible
+ * opportunities in that category.
+ */
+export async function getPublicCategoryCounts(
+  db: any
+): Promise<Record<string, number>> {
+  const sql = `
+    SELECT category, COUNT(*) as count FROM listings
+    WHERE category IS NOT NULL AND ${PUBLIC_VISIBILITY_WHERE}
+    GROUP BY category
+  `;
+  const { results } = await db.prepare(sql).all();
+  const counts: Record<string, number> = {};
+  for (const row of results || []) {
+    if (row.category) {
+      counts[String(row.category)] = Number(row.count);
+    }
+  }
+  return counts;
+}
+
+/**
+ * Returns distinct platforms with counts from publicly visible opportunities,
+ * sorted alphabetically by platform name.
+ */
+export async function getPublicPlatforms(
+  db: any
+): Promise<Array<{ platform: string; count: number }>> {
+  const sql = `
+    SELECT platform, COUNT(*) as count FROM listings
+    WHERE platform != '' AND ${PUBLIC_VISIBILITY_WHERE}
+    GROUP BY platform
+    ORDER BY platform ASC
+  `;
+  const { results } = await db.prepare(sql).all();
+  return (results || []).map((row: any) => ({
+    platform: String(row.platform),
+    count: Number(row.count),
+  }));
+}
+
+/**
+ * Returns featured publicly visible opportunities, with a configurable limit (default 6).
+ */
+export async function getPublicFeaturedOpportunities(
+  db: any,
+  limit: number = 6
+): Promise<ListingRecord[]> {
+  const sql = `
+    SELECT * FROM listings
+    WHERE featured = 1 AND ${PUBLIC_VISIBILITY_WHERE}
+    ORDER BY posted_date DESC NULLS LAST, name ASC
+    LIMIT ?
+  `;
+  const { results } = await db.prepare(sql).bind(limit).all();
+  return (results || []).map(mapRowToListing);
+}
+
+/**
+ * Returns the total count of publicly visible opportunities.
+ */
+export async function getPublicOpportunityCount(db: any): Promise<number> {
+  const sql = `
+    SELECT COUNT(*) as count FROM listings
+    WHERE ${PUBLIC_VISIBILITY_WHERE}
+  `;
+  const row = await db.prepare(sql).first();
+  return Number(row?.count || 0);
+}
+
+/**
+ * Searches publicly visible opportunities by name, description, platform, and skills.
+ * Returns lightweight result objects for client-side search JSON.
+ */
+export async function searchPublicOpportunities(
+  db: any,
+  query: string
+): Promise<Array<{ name: string; slug: string; description: string; favicon: string; platform: string; skills: string[] }>> {
+  const term = `%${query.trim()}%`;
+  const sql = `
+    SELECT name, slug, description, favicon, platform, skills FROM listings
+    WHERE (name LIKE ? OR description LIKE ? OR platform LIKE ? OR skills LIKE ?)
+      AND ${PUBLIC_VISIBILITY_WHERE}
+    ORDER BY featured DESC, name ASC
+  `;
+  const { results } = await db.prepare(sql).bind(term, term, term, term).all();
+  return (results || []).map((row: any) => {
+    let parsedSkills: string[] = [];
+    if (typeof row.skills === 'string' && row.skills.trim()) {
+      try {
+        const parsed = JSON.parse(row.skills);
+        if (Array.isArray(parsed)) parsedSkills = parsed;
+      } catch {
+        parsedSkills = [];
+      }
+    }
+    return {
+      name: String(row.name),
+      slug: String(row.slug),
+      description: String(row.description || ''),
+      favicon: String(row.favicon || ''),
+      platform: String(row.platform || ''),
+      skills: parsedSkills,
+    };
+  });
+}
+
+// -------------------------------------------------------------
 // Seven-Day Retention Cleanup Operations (Cron Trigger Support)
 // -------------------------------------------------------------
 

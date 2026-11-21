@@ -474,13 +474,13 @@ try {
   assert(postDraftRes.status === 201, 'Test 3.1: POST draft returns HTTP 201 Created');
   const postDraftJson = await postDraftRes.json();
   assert(postDraftJson.listing.status === 'draft', 'Test 3.2: Record created in database as draft');
-  assert(postDraftJson.deployHook.triggered === false, 'Test 3.3: deployHook.triggered is false for draft');
+  assert(postDraftJson.deployHook === undefined, 'Test 3.3: deployHook is undefined in response for live D1 publishing');
   assert(
     globalFetchDispatches.length === 0,
     'Test 3.4: Deploy hook HTTP fetch was NOT called for draft creation'
   );
 
-  // 3.2 POST Create Open -> Triggers Deploy Hook
+  // 3.2 POST Create Open
   globalFetchDispatches = [];
   const createOpenReq = new Request('https://example.com/api/admin/listings/', {
     method: 'POST',
@@ -505,15 +505,15 @@ try {
   const postOpenJson = await postOpenRes.json();
   const createdOpenId = postOpenJson.listing.id;
   assert(postOpenJson.listing.status === 'open', 'Test 3.6: Record created in database as open');
-  assert(postOpenJson.deployHook.triggered === true, 'Test 3.7: deployHook.triggered is true for open');
-  assert(postOpenJson.deployHook.status === 'accepted', 'Test 3.8: deployHook.status is "accepted"');
-  assert(postOpenJson.message === 'Saved. Website build triggered.', 'Test 3.9: Message indicates build triggered');
+  assert(postOpenJson.deployHook === undefined, 'Test 3.7: deployHook is undefined for open creation');
+  assert(postOpenJson.success === true, 'Test 3.8: Response indicates success');
+  assert(postOpenJson.message === 'Created.', 'Test 3.9: Message indicates Created.');
   assert(
-    globalFetchDispatches.length === 1,
-    'Test 3.10: Exactly one deploy hook HTTP request was dispatched for open listing creation'
+    globalFetchDispatches.length === 0,
+    'Test 3.10: Deploy hook HTTP fetch was NOT dispatched (live D1 publishing)'
   );
 
-  // 3.3 PUT Update Open with No Content Changes -> No Deploy Hook Trigger
+  // 3.3 PUT Update Open with No Content Changes
   globalFetchDispatches = [];
   const noChangePutReq = new Request(`https://example.com/api/admin/listings/${createdOpenId}`, {
     method: 'PUT',
@@ -530,13 +530,13 @@ try {
   });
   assert(putNoChangeRes.status === 200, 'Test 3.11: PUT unchanged listing returns HTTP 200 OK');
   const putNoChangeJson = await putNoChangeRes.json();
-  assert(putNoChangeJson.deployHook.triggered === false, 'Test 3.12: deployHook.triggered is false for unchanged update');
+  assert(putNoChangeJson.deployHook === undefined, 'Test 3.12: deployHook is undefined for unchanged update');
   assert(
     globalFetchDispatches.length === 0,
     'Test 3.13: Deploy hook was NOT called when opportunity fields were unchanged'
   );
 
-  // 3.4 PUT Update Open with Content Changes -> Triggers Deploy Hook
+  // 3.4 PUT Update Open with Content Changes
   globalFetchDispatches = [];
   const changePutReq = new Request(`https://example.com/api/admin/listings/${createdOpenId}`, {
     method: 'PUT',
@@ -554,13 +554,13 @@ try {
   });
   assert(putChangeRes.status === 200, 'Test 3.14: PUT modified listing returns HTTP 200 OK');
   const putChangeJson = await putChangeRes.json();
-  assert(putChangeJson.deployHook.triggered === true, 'Test 3.15: deployHook.triggered is true for content update');
+  assert(putChangeJson.deployHook === undefined, 'Test 3.15: deployHook is undefined for content update');
   assert(
-    globalFetchDispatches.length === 1,
-    'Test 3.16: Exactly one deploy hook request dispatched for content update'
+    globalFetchDispatches.length === 0,
+    'Test 3.16: Deploy hook is not dispatched for content update (live D1 publishing)'
   );
 
-  // 3.5 PUT Transition Open to Closed -> Triggers Deploy Hook
+  // 3.5 PUT Transition Open to Closed
   globalFetchDispatches = [];
   const closePutReq = new Request(`https://example.com/api/admin/listings/${createdOpenId}`, {
     method: 'PUT',
@@ -579,13 +579,13 @@ try {
   assert(putCloseRes.status === 200, 'Test 3.17: PUT status to closed returns HTTP 200 OK');
   const putCloseJson = await putCloseRes.json();
   assert(putCloseJson.listing.status === 'closed', 'Test 3.18: Database record status updated to closed');
-  assert(putCloseJson.deployHook.triggered === true, 'Test 3.19: Transition to closed triggers deploy hook');
+  assert(putCloseJson.deployHook === undefined, 'Test 3.19: deployHook is undefined for closed transition');
   assert(
-    globalFetchDispatches.length === 1,
-    'Test 3.20: Exactly one deploy hook request dispatched for status close transition'
+    globalFetchDispatches.length === 0,
+    'Test 3.20: Deploy hook is not dispatched for status close transition (live D1 publishing)'
   );
 
-  // 3.6 DELETE Closed Opportunity -> Triggers Deploy Hook
+  // 3.6 DELETE Closed Opportunity
   globalFetchDispatches = [];
   const deleteClosedReq = new Request(`https://example.com/api/admin/listings/${createdOpenId}`, {
     method: 'DELETE',
@@ -598,21 +598,21 @@ try {
   });
   assert(deleteClosedRes.status === 200, 'Test 3.21: DELETE closed listing returns HTTP 200 OK');
   const deleteClosedJson = await deleteClosedRes.json();
-  assert(deleteClosedJson.deployHook.triggered === true, 'Test 3.22: Delete closed triggers deploy hook');
+  assert(deleteClosedJson.deployHook === undefined, 'Test 3.22: deployHook is undefined for delete');
   assert(
-    deleteClosedJson.message === 'Deleted. Website build triggered.',
-    'Test 3.23: Delete response indicates build triggered'
+    deleteClosedJson.message === 'Deleted.',
+    'Test 3.23: Delete response indicates Deleted.'
   );
   assert(
-    globalFetchDispatches.length === 1,
-    'Test 3.24: Exactly one deploy hook request dispatched for closed deletion'
+    globalFetchDispatches.length === 0,
+    'Test 3.24: Deploy hook was not dispatched for closed deletion (live D1 publishing)'
   );
 
   // Verify record was actually deleted from D1
   const checkDeleted = await getOpportunityById(db, createdOpenId);
   assert(checkDeleted === null, 'Test 3.25: Record is cleanly deleted from D1');
 
-  // 3.7 DELETE Draft Opportunity -> Does NOT Trigger Deploy Hook
+  // 3.7 DELETE Draft Opportunity
   globalFetchDispatches = [];
   const draftId = postDraftJson.listing.id;
   const deleteDraftReq = new Request(`https://example.com/api/admin/listings/${draftId}`, {
@@ -626,13 +626,13 @@ try {
   });
   assert(deleteDraftRes.status === 200, 'Test 3.26: DELETE draft returns HTTP 200 OK');
   const deleteDraftJson = await deleteDraftRes.json();
-  assert(deleteDraftJson.deployHook.triggered === false, 'Test 3.27: Delete draft does not trigger deploy hook');
+  assert(deleteDraftJson.message === 'Deleted.', 'Test 3.27: Delete draft returns Deleted message');
   assert(
     globalFetchDispatches.length === 0,
     'Test 3.28: Deploy hook HTTP fetch was NOT called for draft deletion'
   );
 
-  // 3.8 Failed DB Mutation (Validation Error) -> Does NOT Trigger Deploy Hook
+  // 3.8 Failed DB Mutation (Validation Error)
   globalFetchDispatches = [];
   const invalidReq = new Request('https://example.com/api/admin/listings/', {
     method: 'POST',
@@ -654,11 +654,7 @@ try {
     'Test 3.30: Deploy hook is NEVER called when database mutation fails validation'
   );
 
-  // 3.9 Hook Failure Does NOT Fail Database Mutation (Resilience)
-  globalThis.fetch = async () => {
-    return new Response('Cloudflare deploy hook internal 500 error', { status: 500 });
-  };
-
+  // 3.9 Mutation succeeds without deploy hook interference
   const openWithHookErrorReq = new Request('https://example.com/api/admin/listings/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -679,20 +675,20 @@ try {
   });
   assert(
     resilientRes.status === 201,
-    'Test 3.31: Mutation succeeds with HTTP 201 Created even when deploy hook returns HTTP 500'
+    'Test 3.31: Mutation succeeds with HTTP 201 Created'
   );
   const resilientJson = await resilientRes.json();
   assert(
     resilientJson.listing.slug === 'resilience-test-opp',
-    'Test 3.32: Opportunity was saved into D1 database despite hook failure'
+    'Test 3.32: Opportunity was saved into D1 database'
   );
   assert(
-    resilientJson.deployHook.status === 'failed',
-    'Test 3.33: Deploy hook status correctly marked as failed'
+    resilientJson.deployHook === undefined,
+    'Test 3.33: Deploy hook is undefined in response'
   );
   assert(
-    resilientJson.message === 'Saved, but build could not be triggered.',
-    'Test 3.34: UI message warns build could not be triggered'
+    resilientJson.message === 'Created.',
+    'Test 3.34: UI message is Created.'
   );
 
   // Clean up resilience record
@@ -724,12 +720,12 @@ try {
   );
   const noHookJson = await noHookRes.json();
   assert(
-    noHookJson.deployHook.status === 'not_configured',
-    'Test 3.36: Deploy hook status correctly marked as not_configured'
+    noHookJson.success === true,
+    'Test 3.36: Response success is true'
   );
   assert(
-    noHookJson.message === 'Saved. Automatic publishing not configured.',
-    'Test 3.37: UI message indicates automatic publishing not configured'
+    noHookJson.message === 'Created.',
+    'Test 3.37: UI message is Created.'
   );
 
   // Clean up

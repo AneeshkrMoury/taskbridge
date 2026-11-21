@@ -955,10 +955,7 @@ try {
           renderTable(currentListings);
           refreshStats();
           const msg = data.message || 'Saved.';
-          const toastType = data.deployHook?.triggered
-            ? (data.deployHook?.status === 'accepted' ? 'success' : 'warning')
-            : (data.deployHook?.status === 'not_configured' ? 'warning' : 'info');
-          showToast(msg, toastType);
+          showToast(msg, 'success');
         } else {
           const errData = await res.json();
           alert('Failed to update status: ' + (errData.error || res.statusText));
@@ -996,10 +993,7 @@ try {
           refreshStats();
           closeDeleteModal();
           const msg = data.message || 'Deleted.';
-          const toastType = data.deployHook?.triggered
-            ? (data.deployHook?.status === 'accepted' ? 'success' : 'warning')
-            : (data.deployHook?.status === 'not_configured' ? 'warning' : 'info');
-          showToast(msg, toastType);
+          showToast(msg, 'success');
         } else {
           const errData = await res.json();
           alert('Delete failed: ' + (errData.error || res.statusText));

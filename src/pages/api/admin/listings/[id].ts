@@ -9,7 +9,6 @@ import {
   opportunityInputSchema,
   generateSlug,
 } from '../../../../lib/db.ts';
-import { triggerDeployHook } from '../../../../lib/deploy-hook.ts';
 
 async function parseRequestBody(request: Request): Promise<any> {
   const contentType = request.headers.get('content-type') || '';
@@ -137,20 +136,11 @@ export const PUT: APIRoute = async (context) => {
 
     const updated = await updateOpportunity(db, id, parseResult.data);
 
-    // Trigger Cloudflare Pages deploy hook if public opportunities are affected
-    const deployHook = await triggerDeployHook({
-      action: 'update',
-      previous,
-      next: updated,
-      locals: context.locals,
-    });
-
     return new Response(
       JSON.stringify({
         success: true,
         listing: updated,
-        deployHook,
-        message: deployHook.message,
+        message: 'Saved.',
       }),
       {
         status: 200,
@@ -192,19 +182,11 @@ export const DELETE: APIRoute = async (context) => {
 
     await deleteOpportunity(db, id);
 
-    // Trigger Cloudflare Pages deploy hook if the deleted opportunity was publicly visible
-    const deployHook = await triggerDeployHook({
-      action: 'delete',
-      previous,
-      locals: context.locals,
-    });
-
     return new Response(
       JSON.stringify({
         success: true,
-        message: deployHook.message,
+        message: 'Deleted.',
         id,
-        deployHook,
       }),
       {
         status: 200,

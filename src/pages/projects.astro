@@ -1,14 +1,27 @@
 ---
+export const prerender = false;
+
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ListingRow from '../components/ListingRow.astro';
-import { sortListings } from '../lib/sort';
+import { sortD1Listings } from '../lib/sort-d1';
+import { getD1, getPublicOpportunities } from '../lib/db';
 
-const listings = (await getCollection('listings')).filter(l => l.data.status !== 'draft');
+Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+
+let rawListings: any[] = [];
+try {
+  const db = await getD1(Astro.locals);
+  rawListings = await getPublicOpportunities(db);
+} catch (err) {
+  console.error('[projects] Error reading listings from D1:', err);
+}
+
 const categories = await getCollection('categories');
-
 const categoryMap = new Map(categories.map((c) => [c.data.slug, c.data.name]));
-const sortedListings = sortListings(listings, 'newest');
+
+const sortedRecords = sortD1Listings(rawListings, 'newest');
+const sortedListings = sortedRecords.map((item) => ({ data: item }));
 ---
 
 <BaseLayout

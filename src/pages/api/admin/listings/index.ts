@@ -8,7 +8,6 @@ import {
   opportunityInputSchema,
   generateSlug,
 } from '../../../../lib/db.ts';
-import { triggerDeployHook } from '../../../../lib/deploy-hook.ts';
 
 async function parseRequestBody(request: Request): Promise<any> {
   const contentType = request.headers.get('content-type') || '';
@@ -118,19 +117,11 @@ export const POST: APIRoute = async (context) => {
 
     const created = await createOpportunity(db, parseResult.data);
 
-    // Trigger Cloudflare Pages deploy hook if public opportunities are affected
-    const deployHook = await triggerDeployHook({
-      action: 'create',
-      next: created,
-      locals: context.locals,
-    });
-
     return new Response(
       JSON.stringify({
         success: true,
         listing: created,
-        deployHook,
-        message: deployHook.message,
+        message: 'Created.',
       }),
       {
         status: 201,

@@ -1,24 +1,18 @@
 ---
-import { getCollection } from 'astro:content';
-import BaseLayout from '../layouts/BaseLayout.astro';
+export const prerender = false;
 
-/*
- * Search runs in the browser.
- *
- * A static site has no server to query, so the whole index ships as JSON and
- * the filtering happens client-side. That is fine at this size — a few hundred
- * listings is a handful of kilobytes — and it keeps the page cacheable. Past a
- * few thousand, move search to the API.
- */
-const listings = (await getCollection('listings')).filter(l => l.data.status !== 'draft');
-const index = listings.map((l) => ({
-  name: l.data.name,
-  slug: l.data.slug,
-  description: l.data.description,
-  favicon: l.data.favicon,
-  platform: l.data.platform || '',
-  skills: l.data.skills || [],
-}));
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getD1, searchPublicOpportunities } from '../lib/db';
+
+Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+
+let index: any[] = [];
+try {
+  const db = await getD1(Astro.locals);
+  index = await searchPublicOpportunities(db, '');
+} catch (err) {
+  console.error('[search] Error generating search index from D1:', err);
+}
 
 const base = import.meta.env.BASE_URL;
 ---

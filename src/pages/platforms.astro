@@ -1,13 +1,18 @@
-
 ---
-import { getCollection } from 'astro:content';
+export const prerender = false;
+
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { getD1, getPublicPlatforms } from '../lib/db';
 
-const listings = (await getCollection('listings')).filter(l => l.data.status !== 'draft');
+Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
 
-const platforms = [...new Set(
-  listings.map((listing) => listing.data.platform).filter(Boolean)
-)].sort();
+let platformItems: Array<{ platform: string; count: number }> = [];
+try {
+  const db = await getD1(Astro.locals);
+  platformItems = await getPublicPlatforms(db);
+} catch (err) {
+  console.error('[platforms] Error reading platforms from D1:', err);
+}
 ---
 
 <BaseLayout
@@ -21,20 +26,14 @@ const platforms = [...new Set(
     </p>
   </div>
 
-  {platforms.length > 0 ? (
+  {platformItems.length > 0 ? (
     <div class="platform-grid">
-      {platforms.map((platform) => {
-        const count = listings.filter(
-          (listing) => listing.data.platform === platform
-        ).length;
-
-        return (
-          <article class="platform-card">
-            <h2>{platform}</h2>
-            <p>{count} listed {count === 1 ? 'opportunity' : 'opportunities'}</p>
-          </article>
-        );
-      })}
+      {platformItems.map(({ platform, count }) => (
+        <article class="platform-card">
+          <h2>{platform}</h2>
+          <p>{count} listed {count === 1 ? 'opportunity' : 'opportunities'}</p>
+        </article>
+      ))}
     </div>
   ) : (
     <p class="empty-state">

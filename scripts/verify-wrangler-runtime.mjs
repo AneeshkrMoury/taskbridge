@@ -180,8 +180,8 @@ async function runRuntimeVerification() {
     assert(createOppRes.status === 201, 'Runtime 17: POST /api/admin/listings/ returns HTTP 201 Created');
     const createOppJson = await createOppRes.json();
     assert(createOppJson.listing?.slug === 'runtime-test-specialist', 'Runtime 18: Created listing has correct slug');
-    assert(createOppJson.deployHook?.status === 'not_configured', 'Runtime 19: Deploy hook status is not_configured when unconfigured');
-    assert(createOppJson.message === 'Saved. Automatic publishing not configured.', 'Runtime 20: User feedback correctly indicates publishing not configured');
+    assert(createOppJson.success === true, 'Runtime 19: Response indicates success');
+    assert(createOppJson.message === 'Created.', 'Runtime 20: User feedback correctly indicates Created.');
     assert(!JSON.stringify(createOppJson).includes('secret'), 'Runtime 21: Response payload never contains secret tokens');
     const createdId = createOppJson.listing.id;
 
@@ -209,7 +209,7 @@ async function runRuntimeVerification() {
     assert(updateOppRes.status === 200, 'Runtime 23: PUT /api/admin/listings/:id/ updates status');
     const updateJson = await updateOppRes.json();
     assert(updateJson.listing.status === 'closed' && updateJson.listing.closed_at !== null, 'Runtime 24: Status closed sets closed_at');
-    assert(updateJson.deployHook?.status === 'not_configured', 'Runtime 25: Update returns not_configured deploy hook status');
+    assert(updateJson.message === 'Saved.', 'Runtime 25: Update returns Saved message');
 
     // 12. D1 API - Delete Opportunity
     const deleteOppRes = await fetch(`${origin}/api/admin/listings/${createdId}/`, {
@@ -221,7 +221,7 @@ async function runRuntimeVerification() {
     });
     assert(deleteOppRes.status === 200, 'Runtime 26: DELETE /api/admin/listings/:id/ returns 200 OK');
     const deleteOppJson = await deleteOppRes.json();
-    assert(deleteOppJson.message === 'Deleted. Automatic publishing not configured.', 'Runtime 27: Delete returns correct not configured message');
+    assert(deleteOppJson.message === 'Deleted.', 'Runtime 27: Delete returns correct message');
 
     // 13. Cleanup API endpoint verification
     const unauthCleanupRes = await fetch(`${origin}/api/admin/cleanup/`, {

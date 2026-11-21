@@ -1,25 +1,37 @@
 
 ---
+export const prerender = false;
+
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CategoryBox from '../components/CategoryBox.astro';
-import { sortListings } from '../lib/sort';
+import { sortD1Listings } from '../lib/sort-d1';
+import { getD1, getPublicOpportunities } from '../lib/db';
 import { SITE_TITLE, SITE_TAGLINE, PER_CATEGORY } from '../consts';
 
-const listings = (await getCollection('listings')).filter(l => l.data.status !== 'draft');
+Astro.response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+
+let rawListings: any[] = [];
+try {
+  const db = await getD1(Astro.locals);
+  rawListings = await getPublicOpportunities(db);
+} catch (err) {
+  console.error('[homepage] Error reading listings from D1:', err);
+}
+
+const listings = rawListings.map((item) => ({ data: item }));
 const categories = (await getCollection('categories')).sort(
   (a, b) => a.data.order - b.data.order || a.data.name.localeCompare(b.data.name)
 );
 
 const platforms = [...new Set(
-  listings.map((listing) => listing.data.platform).filter(Boolean)
+  rawListings.map((item) => item.platform).filter(Boolean)
 )].sort();
 
 const sections = categories.map((category) => {
-  const mine = sortListings(
-    listings.filter((l) => l.data.category === category.data.slug),
-    'featured'
-  );
+  const matchingRecords = rawListings.filter((l) => l.category === category.data.slug);
+  const sorted = sortD1Listings(matchingRecords, 'featured');
+  const mine = sorted.map((item) => ({ data: item }));
 
   return {
     category,
