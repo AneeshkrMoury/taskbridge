@@ -4,6 +4,7 @@ export const prerender = false;
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import ListingRow from '../components/ListingRow.astro';
+import HeroIllustration from '../components/HeroIllustration.astro';
 import { sortD1Listings } from '../lib/sort-d1';
 import { getD1, getPublicOpportunities } from '../lib/db';
 import { SITE_TITLE, SITE_TAGLINE } from '../consts';
@@ -30,8 +31,6 @@ const platforms = [...new Set(
 // Sort raw listings by 'featured' (featured first, then newest)
 const sortedRecords = sortD1Listings(rawListings, 'featured');
 const sortedListings = sortedRecords.map((item) => ({ data: item }));
-const previewOpportunity = sortedListings[0]?.data ?? null;
-const base = import.meta.env.BASE_URL;
 ---
 
 <BaseLayout>
@@ -47,50 +46,9 @@ const base = import.meta.env.BASE_URL;
         </div>
       </div>
 
-      {previewOpportunity && (
-        <aside class="hero-focal" aria-label="Featured Opportunity Preview">
-          <div class="focal-card">
-            <div class="focal-card-eyebrow">
-              <span class="focal-platform">{previewOpportunity.platform}</span>
-              {previewOpportunity.category && (
-                <>
-                  <span class="focal-sep">/</span>
-                  <span class="focal-category">{categoryMap.get(previewOpportunity.category) || previewOpportunity.category}</span>
-                </>
-              )}
-              <span class="focal-badge-live">Latest Listing</span>
-            </div>
-            <h3 class="focal-title">
-              <a href={`${base}l/${previewOpportunity.slug}/`}>{previewOpportunity.title}</a>
-            </h3>
-            <div class="focal-meta-grid">
-              {previewOpportunity.payment && (
-                <div class="focal-meta-item">
-                  <span class="focal-meta-label">Payment</span>
-                  <span class="focal-meta-val focal-meta-highlight">{previewOpportunity.payment}</span>
-                </div>
-              )}
-              {previewOpportunity.work_type && (
-                <div class="focal-meta-item">
-                  <span class="focal-meta-label">Work Type</span>
-                  <span class="focal-meta-val">{previewOpportunity.work_type}</span>
-                </div>
-              )}
-              {previewOpportunity.eligibility && (
-                <div class="focal-meta-item">
-                  <span class="focal-meta-label">Eligibility</span>
-                  <span class="focal-meta-val">{previewOpportunity.eligibility}</span>
-                </div>
-              )}
-            </div>
-            <div class="focal-card-footer">
-              <a href={`${base}l/${previewOpportunity.slug}/`} class="focal-link">
-                View Opportunity Details &rarr;
-              </a>
-            </div>
-          </div>
-        </aside>
-      )}
+      <div class="hero-illustration">
+        <HeroIllustration />
+      </div>
     </div>
   </section>
 
@@ -285,113 +243,12 @@ const base = import.meta.env.BASE_URL;
     background: var(--accent-hover, #1d4ed8);
   }
 
-  /* Focal Preview Card */
-  .hero-focal {
+  /* Hero Illustration */
+  .hero-illustration {
     width: 100%;
-  }
-
-  .focal-card {
-    background: #ffffff;
-    border: 1px solid var(--line, #e2e8f0);
-    border-radius: var(--radius, 8px);
-    padding: var(--space-5, 20px) var(--space-6, 24px);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
-  }
-
-  .focal-card-eyebrow {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
-    color: var(--text-dim, #64748b);
-    margin-bottom: var(--space-2, 8px);
-  }
-
-  .focal-platform {
-    font-weight: 600;
-    color: var(--text, #0f172a);
-  }
-
-  .focal-sep {
-    color: #cbd5e1;
-  }
-
-  .focal-category {
-    color: var(--text-dim, #64748b);
-  }
-
-  .focal-badge-live {
-    margin-left: auto;
-    font-size: 11px;
-    font-weight: 600;
-    color: #166534;
-    background: #dcfce7;
-    padding: 2px 7px;
-    border-radius: var(--radius-sm, 4px);
-  }
-
-  .focal-title {
-    font-size: 18px;
-    font-weight: 600;
-    line-height: 1.35;
-    margin: 0 0 var(--space-3, 12px);
-  }
-
-  .focal-title a {
-    color: var(--text, #0f172a);
-    text-decoration: none;
-  }
-
-  .focal-title a:hover {
-    color: var(--accent, #2563eb);
-  }
-
-  .focal-meta-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-    gap: var(--space-2, 8px) var(--space-4, 16px);
-    padding: var(--space-3, 12px) 0;
-    border-top: 1px solid #f1f5f9;
-    border-bottom: 1px solid #f1f5f9;
-    margin-bottom: var(--space-3, 12px);
-  }
-
-  .focal-meta-item {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .focal-meta-label {
-    font-size: 11.5px;
-    color: var(--text-dim, #64748b);
-  }
-
-  .focal-meta-val {
-    font-size: 13.5px;
-    font-weight: 500;
-    color: var(--text, #0f172a);
-  }
-
-  .focal-meta-highlight {
-    font-weight: 600;
-    color: #1e3a8a;
-  }
-
-  .focal-card-footer {
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .focal-link {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--accent, #2563eb);
-    text-decoration: none;
-  }
-
-  .focal-link:hover {
-    text-decoration: underline;
+    justify-content: center;
   }
 
   .feed-section {
