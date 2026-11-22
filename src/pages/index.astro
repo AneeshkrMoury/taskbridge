@@ -44,10 +44,6 @@ const base = import.meta.env.BASE_URL;
         </p>
         <div class="hero-actions">
           <a href="#opportunities-feed" class="hero-cta-btn">Browse Opportunities</a>
-          <span class="hero-count-note">
-            <span class="status-dot"></span>
-            {sortedListings.length} verified {sortedListings.length === 1 ? 'opportunity' : 'opportunities'} currently listed
-          </span>
         </div>
       </div>
 
@@ -287,22 +283,6 @@ const base = import.meta.env.BASE_URL;
 
   .hero-cta-btn:hover {
     background: var(--accent-hover, #1d4ed8);
-  }
-
-  .hero-count-note {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13.5px;
-    color: var(--text-dim, #64748b);
-  }
-
-  .status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #16a34a;
-    display: inline-block;
   }
 
   /* Focal Preview Card */
