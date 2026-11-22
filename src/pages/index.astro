@@ -30,16 +30,73 @@ const platforms = [...new Set(
 // Sort raw listings by 'featured' (featured first, then newest)
 const sortedRecords = sortD1Listings(rawListings, 'featured');
 const sortedListings = sortedRecords.map((item) => ({ data: item }));
+const previewOpportunity = sortedListings[0]?.data ?? null;
+const base = import.meta.env.BASE_URL;
 ---
 
 <BaseLayout>
-  <div class="landing-header">
-    <h1>Find Remote Projects. Discover New Opportunities.</h1>
-    <p class="landing-tagline">{SITE_TAGLINE}</p>
-    <p class="landing-meta">
-      {sortedListings.length} opportunities across {categories.length} categories
-    </p>
-  </div>
+  <section class="hero-section" aria-label="Introduction">
+    <div class="hero-grid">
+      <div class="hero-content">
+        <h1 class="hero-title">Find remote and project-based opportunities.</h1>
+        <p class="hero-lead">
+          Browse opportunities across AI training, coding, data annotation, expert projects and language work. Review the requirements and apply through the original opportunity provider.
+        </p>
+        <div class="hero-actions">
+          <a href="#opportunities-feed" class="hero-cta-btn">Browse Opportunities</a>
+          <span class="hero-count-note">
+            <span class="status-dot"></span>
+            {sortedListings.length} verified {sortedListings.length === 1 ? 'opportunity' : 'opportunities'} currently listed
+          </span>
+        </div>
+      </div>
+
+      {previewOpportunity && (
+        <aside class="hero-focal" aria-label="Featured Opportunity Preview">
+          <div class="focal-card">
+            <div class="focal-card-eyebrow">
+              <span class="focal-platform">{previewOpportunity.platform}</span>
+              {previewOpportunity.category && (
+                <>
+                  <span class="focal-sep">/</span>
+                  <span class="focal-category">{categoryMap.get(previewOpportunity.category) || previewOpportunity.category}</span>
+                </>
+              )}
+              <span class="focal-badge-live">Latest Listing</span>
+            </div>
+            <h3 class="focal-title">
+              <a href={`${base}l/${previewOpportunity.slug}/`}>{previewOpportunity.title}</a>
+            </h3>
+            <div class="focal-meta-grid">
+              {previewOpportunity.payment && (
+                <div class="focal-meta-item">
+                  <span class="focal-meta-label">Payment</span>
+                  <span class="focal-meta-val focal-meta-highlight">{previewOpportunity.payment}</span>
+                </div>
+              )}
+              {previewOpportunity.work_type && (
+                <div class="focal-meta-item">
+                  <span class="focal-meta-label">Work Type</span>
+                  <span class="focal-meta-val">{previewOpportunity.work_type}</span>
+                </div>
+              )}
+              {previewOpportunity.eligibility && (
+                <div class="focal-meta-item">
+                  <span class="focal-meta-label">Eligibility</span>
+                  <span class="focal-meta-val">{previewOpportunity.eligibility}</span>
+                </div>
+              )}
+            </div>
+            <div class="focal-card-footer">
+              <a href={`${base}l/${previewOpportunity.slug}/`} class="focal-link">
+                View Opportunity Details &rarr;
+              </a>
+            </div>
+          </div>
+        </aside>
+      )}
+    </div>
+  </section>
 
   <section class="directory-filters" aria-label="Search and filter opportunities">
     <input
@@ -157,19 +214,219 @@ const sortedListings = sortedRecords.map((item) => ({ data: item }));
     display: none !important;
   }
 
+  /* Editorial Hero */
+  .hero-section {
+    padding: var(--space-8, 32px) 0 var(--space-6, 24px);
+    border-bottom: 1px solid var(--line, #e2e8f0);
+    margin-bottom: var(--space-6, 24px);
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-8, 32px);
+    align-items: center;
+  }
+
+  @media (min-width: 900px) {
+    .hero-grid {
+      grid-template-columns: 1.25fr 1fr;
+      gap: var(--space-10, 40px);
+    }
+  }
+
+  .hero-content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hero-title {
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text, #0f172a);
+    margin: 0 0 var(--space-4, 16px);
+    letter-spacing: -0.02em;
+  }
+
+  @media (max-width: 650px) {
+    .hero-title {
+      font-size: 28px;
+    }
+  }
+
+  .hero-lead {
+    font-size: 16px;
+    line-height: 1.6;
+    color: #334155;
+    margin: 0 0 var(--space-6, 24px);
+    max-width: 58ch;
+  }
+
+  .hero-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4, 16px);
+    flex-wrap: wrap;
+  }
+
+  .hero-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 22px;
+    background: var(--accent, #2563eb);
+    color: #ffffff !important;
+    font-size: 14.5px;
+    font-weight: 600;
+    border-radius: var(--radius-md, 6px);
+    text-decoration: none;
+    transition: background 0.15s ease;
+  }
+
+  .hero-cta-btn:hover {
+    background: var(--accent-hover, #1d4ed8);
+  }
+
+  .hero-count-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    color: var(--text-dim, #64748b);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #16a34a;
+    display: inline-block;
+  }
+
+  /* Focal Preview Card */
+  .hero-focal {
+    width: 100%;
+  }
+
+  .focal-card {
+    background: #ffffff;
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: var(--radius, 8px);
+    padding: var(--space-5, 20px) var(--space-6, 24px);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+
+  .focal-card-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--text-dim, #64748b);
+    margin-bottom: var(--space-2, 8px);
+  }
+
+  .focal-platform {
+    font-weight: 600;
+    color: var(--text, #0f172a);
+  }
+
+  .focal-sep {
+    color: #cbd5e1;
+  }
+
+  .focal-category {
+    color: var(--text-dim, #64748b);
+  }
+
+  .focal-badge-live {
+    margin-left: auto;
+    font-size: 11px;
+    font-weight: 600;
+    color: #166534;
+    background: #dcfce7;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm, 4px);
+  }
+
+  .focal-title {
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.35;
+    margin: 0 0 var(--space-3, 12px);
+  }
+
+  .focal-title a {
+    color: var(--text, #0f172a);
+    text-decoration: none;
+  }
+
+  .focal-title a:hover {
+    color: var(--accent, #2563eb);
+  }
+
+  .focal-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: var(--space-2, 8px) var(--space-4, 16px);
+    padding: var(--space-3, 12px) 0;
+    border-top: 1px solid #f1f5f9;
+    border-bottom: 1px solid #f1f5f9;
+    margin-bottom: var(--space-3, 12px);
+  }
+
+  .focal-meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .focal-meta-label {
+    font-size: 11.5px;
+    color: var(--text-dim, #64748b);
+  }
+
+  .focal-meta-val {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text, #0f172a);
+  }
+
+  .focal-meta-highlight {
+    font-weight: 600;
+    color: #1e3a8a;
+  }
+
+  .focal-card-footer {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .focal-link {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent, #2563eb);
+    text-decoration: none;
+  }
+
+  .focal-link:hover {
+    text-decoration: underline;
+  }
+
   .feed-section {
-    margin: 8px 0 48px;
+    margin: var(--space-2, 8px) 0 var(--space-12, 48px);
   }
 
   .feed-header {
-    margin-bottom: 20px;
+    margin-bottom: var(--space-4, 16px);
   }
 
   .feed-title {
     font-size: 24px;
     font-weight: 700;
     color: var(--text, #0f172a);
-    margin: 0 0 6px 0;
+    margin: 0 0 4px 0;
     letter-spacing: -0.01em;
   }
 
@@ -181,8 +438,8 @@ const sortedListings = sortedRecords.map((item) => ({ data: item }));
 
   .feed-grid {
     border: 1px solid var(--line, #e2e8f0);
-    border-radius: var(--radius, 14px);
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    border-radius: var(--radius, 8px);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   }
 
   .directory-filters {
@@ -190,26 +447,26 @@ const sortedListings = sortedRecords.map((item) => ({ data: item }));
     grid-template-columns: 2fr 1fr 1fr;
     gap: 12px;
     width: 100%;
-    margin: 28px 0 36px;
-    padding: 20px;
+    margin: var(--space-4, 16px) 0 var(--space-6, 24px);
+    padding: var(--space-4, 16px);
     background: var(--panel, #ffffff);
     border: 1px solid var(--line, #e2e8f0);
-    border-radius: var(--radius, 14px);
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    border-radius: var(--radius, 8px);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   }
 
   .directory-filters input[type="search"],
   .directory-filters select {
     width: 100%;
     min-width: 0;
-    min-height: 44px;
-    padding: 10px 14px;
+    min-height: 42px;
+    padding: 8px 12px;
     border: 1px solid var(--line, #cbd5e1);
-    border-radius: 9px;
+    border-radius: var(--radius-md, 6px);
     background: #ffffff;
     color: var(--text, #0f172a);
     font: inherit;
-    font-size: 14.5px;
+    font-size: 14px;
     transition: border-color .15s ease, box-shadow .15s ease;
   }
 
@@ -240,33 +497,33 @@ const sortedListings = sortedRecords.map((item) => ({ data: item }));
   .open-filter {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     grid-column: 1 / -1;
-    font-size: 14px;
+    font-size: 13.5px;
     font-weight: 500;
     color: var(--text, #0f172a);
     cursor: pointer;
     user-select: none;
-    padding-top: 4px;
+    padding-top: 2px;
   }
 
   .open-filter input[type="checkbox"] {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
     accent-color: var(--accent, #2563eb);
     cursor: pointer;
   }
 
   #no-results {
     max-width: 600px;
-    margin: 36px auto;
-    padding: 36px 24px;
+    margin: 32px auto;
+    padding: 32px 20px;
     text-align: center;
     background: var(--panel, #ffffff);
     border: 1px dashed var(--line, #cbd5e1);
-    border-radius: var(--radius, 14px);
+    border-radius: var(--radius, 8px);
     color: var(--text-dim, #64748b);
-    font-size: 15px;
+    font-size: 14.5px;
     line-height: 1.5;
   }
 
@@ -278,7 +535,7 @@ const sortedListings = sortedRecords.map((item) => ({ data: item }));
   @media (max-width: 650px) {
     .directory-filters {
       grid-template-columns: 1fr;
-      padding: 14px;
+      padding: 12px;
     }
 
     .open-filter {

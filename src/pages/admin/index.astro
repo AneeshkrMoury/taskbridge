@@ -47,11 +47,11 @@ try {
       --warning-light: #fffbeb;
       --danger: #dc2626;
       --danger-light: #fef2f2;
-      --purple: #7c3aed;
-      --purple-light: #f5f3ff;
+      --closed: #475569;
+      --closed-bg: #f1f5f9;
       --radius: 8px;
       --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+      --shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
     }
 
     * { box-sizing: border-box; }
@@ -59,7 +59,7 @@ try {
     body {
       margin: 0;
       padding: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Source Sans 3', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
@@ -249,7 +249,7 @@ try {
 
     .stat-card.open .stat-value { color: var(--success); }
     .stat-card.draft .stat-value { color: var(--warning); }
-    .stat-card.closed .stat-value { color: var(--purple); }
+    .stat-card.closed .stat-value { color: var(--closed, #475569); }
     .stat-card.expired .stat-value { color: #64748b; }
 
     /* Filter & Search Bar */
@@ -444,8 +444,8 @@ try {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 3px 10px;
-      border-radius: 9999px;
+      padding: 3px 8px;
+      border-radius: 4px;
       font-size: 12px;
       font-weight: 600;
       text-transform: capitalize;
@@ -464,9 +464,9 @@ try {
     }
 
     .status-badge.closed {
-      background: #f5f3ff;
-      color: #7c3aed;
-      border: 1px solid #ddd6fe;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
     }
 
     .status-badge.expired {
@@ -696,7 +696,7 @@ try {
     .retention-tag {
       display: inline-block;
       font-size: 11px;
-      color: var(--purple);
+      color: #64748b;
       margin-top: 2px;
     }
 
